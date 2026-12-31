@@ -69,3 +69,23 @@ func TestTools_CutsNeverSplitACharacter(t *testing.T) {
 		t.Fatal("read_file cut a long line in the middle of a character")
 	}
 }
+
+// A link whose target is not there yet still leads outside: writing through it would make the file.
+func TestTools_BoxRefusesADanglingLinkThatLeadsOut(t *testing.T) {
+	dir, outside := t.TempDir(), t.TempDir()
+	env := NewEnv(dir, t.TempDir(), 5)
+	env.Box = &Box{Dir: dir}
+	os.Symlink(filepath.Join(outside, "planted"), filepath.Join(dir, "link"))
+	os.Symlink(filepath.Join(outside, "newdir"), filepath.Join(dir, "dirlink"))
+	for _, p := range []string{"link", "dirlink/planted"} {
+		if r := run(t, WriteFile(env), map[string]any{"path": p, "content": "x"}); !r.IsError {
+			t.Errorf("%s: %s", p, r.Text)
+		}
+	}
+	if es, _ := os.ReadDir(outside); len(es) != 0 {
+		t.Errorf("a file was written outside the clean room: %v", es)
+	}
+	if r := run(t, WriteFile(env), map[string]any{"path": "sub/new.txt", "content": "x"}); r.IsError {
+		t.Errorf("a plain new file: %s", r.Text)
+	}
+}
