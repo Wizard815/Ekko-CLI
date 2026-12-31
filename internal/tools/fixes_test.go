@@ -1,6 +1,8 @@
 package tools
 
 import (
+	"path/filepath"
+	"strings"
 	"testing"
 	"time"
 )
@@ -21,5 +23,34 @@ func TestTools_KillJobsStopsARunningJobAndReturns(t *testing.T) {
 	case <-env.jobs["job1"].done:
 	case <-time.After(3 * time.Second):
 		t.Fatal("the job still runs")
+	}
+}
+
+// More output than is kept: the end (where the error is) and the folder still count.
+func TestTools_BashKeepsTheEndAndTheFolderOfHugeOutput(t *testing.T) {
+	dir := t.TempDir()
+	env := NewEnv(dir, t.TempDir(), 20)
+	r := run(t, Bash(env), map[string]any{"command": "mkdir sub; cd sub; head -c 5000000 /dev/zero | tr '\\0' 'x'; echo; echo THE-ERROR;"})
+	if !strings.Contains(r.Text, "THE-ERROR") || !strings.Contains(r.Text, "not kept") {
+		t.Errorf("the end of the output is missing: %q", r.Text[len(r.Text)-300:])
+	}
+	if filepath.Base(env.Cwd()) != "sub" {
+		t.Errorf("cd was lost: %s", env.Cwd())
+	}
+}
+
+func TestTools_JobOutputGoesOnPastTheCap(t *testing.T) {
+	env := NewEnv(t.TempDir(), t.TempDir(), 20)
+	out := &capped{limit: 10}
+	j := &job{id: "job1", out: out, started: time.Now(), done: make(chan struct{})}
+	env.jobs["job1"] = j
+	out.Write([]byte("0123456789"))
+	run(t, BashJob(env), map[string]any{"id": "job1"})
+	out.Write([]byte("request 500 at /login\n"))
+	if r := run(t, BashJob(env), map[string]any{"id": "job1"}); !strings.Contains(r.Text, "request 500 at /login") {
+		t.Fatalf("new output of a long job was not shown: %q", r.Text)
+	}
+	if r := run(t, BashJob(env), map[string]any{"id": "job1"}); !strings.Contains(r.Text, "no new output") {
+		t.Fatalf("shown twice: %q", r.Text)
 	}
 }
