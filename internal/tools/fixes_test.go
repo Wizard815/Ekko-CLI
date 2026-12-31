@@ -1,3 +1,5 @@
+//go:build !windows
+
 package tools
 
 import (
@@ -5,8 +7,10 @@ import (
 	"fmt"
 	"os"
 	"os/exec"
+	"os/signal"
 	"path/filepath"
 	"strings"
+	"syscall"
 	"testing"
 	"time"
 	"unicode/utf8"
@@ -140,5 +144,57 @@ func TestTools_EditKeepsWindowsLineEndings(t *testing.T) {
 	run(t, EditFile(env), map[string]any{"path": "win.txt", "old_string": "c", "new_string": "c\nd"})
 	if got, _ := os.ReadFile(f); string(got) != "a\r\nb\nc\nd" {
 		t.Fatalf("mixed file: %q", got)
+	}
+}
+
+// A write that fails half way (here: a file size limit, like a full disk) must leave the old file whole.
+func TestTools_AFailedWriteKeepsTheOldFile(t *testing.T) {
+	old := strings.Repeat("precious line\n", 100)
+	if f := os.Getenv("EKKO_TEST_WRITE"); f != "" {
+		signal.Ignore(syscall.SIGXFSZ)
+		env := NewEnv(filepath.Dir(f), "", 5)
+		r := run(t, WriteFile(env), map[string]any{"path": f, "content": strings.Repeat("x", 100000)})
+		r2 := run(t, EditFile(env), map[string]any{"path": f, "old_string": "precious", "new_string": strings.Repeat("y", 900), "replace_all": true})
+		if !r.IsError || !r2.IsError {
+			os.Exit(3)
+		}
+		os.Exit(0)
+	}
+	dir := t.TempDir()
+	f := filepath.Join(dir, "data.txt")
+	os.WriteFile(f, []byte(old), 0o640)
+	cmd := exec.Command("bash", "-c", `ulimit -f 4; exec "$0" -test.run 'TestTools_AFailedWriteKeepsTheOldFile$'`, os.Args[0])
+	cmd.Env = append(os.Environ(), "EKKO_TEST_WRITE="+f)
+	if out, err := cmd.CombinedOutput(); err != nil {
+		t.Fatalf("%v %s", err, out)
+	}
+	if got, _ := os.ReadFile(f); string(got) != old {
+		t.Errorf("the old file is gone: %d bytes left of %d", len(got), len(old))
+	}
+	if es, _ := os.ReadDir(dir); len(es) != 1 {
+		t.Errorf("a half file was left behind: %v", es)
+	}
+}
+
+func TestTools_WritesKeepLinksModeAndHardLinks(t *testing.T) {
+	dir := t.TempDir()
+	env := NewEnv(dir, "", 5)
+	real := filepath.Join(dir, "real.sh")
+	os.WriteFile(real, []byte("a\n"), 0o750)
+	os.Symlink("real.sh", filepath.Join(dir, "link.sh"))
+	if r := run(t, EditFile(env), map[string]any{"path": "link.sh", "old_string": "a", "new_string": "b"}); r.IsError {
+		t.Fatal(r.Text)
+	}
+	if st, _ := os.Lstat(filepath.Join(dir, "link.sh")); st.Mode()&os.ModeSymlink == 0 {
+		t.Error("the link was replaced by a file")
+	}
+	if st, _ := os.Stat(real); st.Mode().Perm() != 0o750 {
+		t.Errorf("mode %v", st.Mode())
+	}
+	hard := filepath.Join(dir, "hard.sh")
+	os.Link(real, hard)
+	run(t, WriteFile(env), map[string]any{"path": "real.sh", "content": "c\n"})
+	if got, _ := os.ReadFile(hard); string(got) != "c\n" {
+		t.Errorf("the hard link was cut: %q", got)
 	}
 }

@@ -112,6 +112,45 @@ func ReadFile(env *Env) *Tool {
 	}
 }
 
+// replaceFile writes a file whole or not at all: beside the old one, then
+// moved over it. Where a move would change more than the text (another owner,
+// hard links, a folder that takes no new files) it writes in place.
+func replaceFile(path string, data []byte, mode os.FileMode) error {
+	real, err := filepath.EvalSymlinks(path)
+	if err != nil {
+		return os.WriteFile(path, data, mode) // new, or a link to a new file
+	}
+	st, err := os.Stat(real)
+	if err != nil || !st.Mode().IsRegular() || !soleOwn(st) {
+		return os.WriteFile(path, data, mode)
+	}
+	// A read-only file stays read-only, though its folder would allow the move.
+	f, err := os.OpenFile(real, os.O_WRONLY, 0)
+	if err != nil {
+		return err
+	}
+	f.Close()
+	tmp, err := os.CreateTemp(filepath.Dir(real), ".ekko-cli-*")
+	if err != nil {
+		return os.WriteFile(path, data, mode)
+	}
+	defer os.Remove(tmp.Name())
+	_, err = tmp.Write(data)
+	if cerr := tmp.Close(); err == nil {
+		err = cerr
+	}
+	if err == nil {
+		err = os.Chmod(tmp.Name(), st.Mode())
+	}
+	if err != nil {
+		return err
+	}
+	if os.Rename(tmp.Name(), real) != nil {
+		return os.WriteFile(path, data, mode) // a file mounted by itself can't be moved over
+	}
+	return nil
+}
+
 // WriteFile makes or replaces a file.
 func WriteFile(env *Env) *Tool {
 	type in struct {
@@ -148,7 +187,7 @@ func WriteFile(env *Env) *Tool {
 			if st, err := os.Stat(path); err == nil {
 				mode = st.Mode().Perm()
 			}
-			if err := os.WriteFile(path, []byte(a.Content), mode); err != nil {
+			if err := replaceFile(path, []byte(a.Content), mode); err != nil {
 				return Errorf("can't write %s: %v", a.Path, err)
 			}
 			verb := "Replaced"
@@ -227,7 +266,7 @@ func EditFile(env *Env) *Tool {
 				text = strings.Replace(text, a.OldString, a.NewString, 1)
 			}
 			st, _ := os.Stat(path)
-			if err := os.WriteFile(path, []byte(text), st.Mode().Perm()); err != nil {
+			if err := replaceFile(path, []byte(text), st.Mode().Perm()); err != nil {
 				return Errorf("can't write %s: %v", a.Path, err)
 			}
 			return Result{Text: fmt.Sprintf("Edited %s (%d change(s)).", path, n)}
