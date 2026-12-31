@@ -3,8 +3,13 @@
 package tools
 
 import (
+	"bytes"
 	"context"
+	"encoding/binary"
 	"fmt"
+	"hash/crc32"
+	"image"
+	"image/png"
 	"os"
 	"os/exec"
 	"os/signal"
@@ -255,5 +260,18 @@ func TestTools_MarkitdownThatHangsIsStoppedWithItsChildren(t *testing.T) {
 	if stat, err := os.ReadFile(fmt.Sprintf("/proc/%d/stat", child)); child > 0 && err == nil && !strings.Contains(string(stat), ") Z ") {
 		_ = syscall.Kill(child, syscall.SIGKILL)
 		t.Error("its child still runs")
+	}
+}
+
+// A few bytes can claim a picture of 40000x40000 dots: 6 GB once unpacked.
+func TestTools_PictureThatUnpacksHugeIsRefused(t *testing.T) {
+	var buf bytes.Buffer
+	png.Encode(&buf, image.NewGray(image.Rect(0, 0, 1, 1)))
+	raw := buf.Bytes()
+	binary.BigEndian.PutUint32(raw[16:], 40000)
+	binary.BigEndian.PutUint32(raw[20:], 40000)
+	binary.BigEndian.PutUint32(raw[29:], crc32.ChecksumIEEE(raw[12:29]))
+	if _, err := EncodeImage(raw); err == nil || !strings.Contains(err.Error(), "40000x40000") {
+		t.Fatalf("err %v", err)
 	}
 }
