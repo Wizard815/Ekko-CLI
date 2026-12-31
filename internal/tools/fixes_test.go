@@ -217,3 +217,10 @@ func TestTools_WriteFileRefusesAPipe(t *testing.T) {
 		t.Fatal("write_file waits on a pipe for ever")
 	}
 }
+
+func TestTools_PageWithAHeaderKeepsItsText(t *testing.T) {
+	got := HTMLToText(`<html><head><title>T</title><style>x{}</style></head><body><header class="top"><h1>Release notes</h1></header><main><p>The fix is in 2.4.1.</p></main><footer>(c)</footer></body></html>`)
+	if !strings.Contains(got, "Release notes") || !strings.Contains(got, "The fix is in 2.4.1.") || strings.Contains(got, "(c)") {
+		t.Fatalf("got %q", got)
+	}
+}
