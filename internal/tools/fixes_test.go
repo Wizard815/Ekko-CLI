@@ -1,10 +1,12 @@
 package tools
 
 import (
+	"os"
 	"path/filepath"
 	"strings"
 	"testing"
 	"time"
+	"unicode/utf8"
 )
 
 // Leaving a chat with a job still running must stop the job, not hang.
@@ -52,5 +54,18 @@ func TestTools_JobOutputGoesOnPastTheCap(t *testing.T) {
 	}
 	if r := run(t, BashJob(env), map[string]any{"id": "job1"}); !strings.Contains(r.Text, "no new output") {
 		t.Fatalf("shown twice: %q", r.Text)
+	}
+}
+
+func TestTools_CutsNeverSplitACharacter(t *testing.T) {
+	for max := 20; max < 30; max++ {
+		if s := Clip(strings.Repeat("日本語é", 40), max); !utf8.ValidString(s) {
+			t.Fatalf("Clip at %d: %q", max, s)
+		}
+	}
+	dir := t.TempDir()
+	os.WriteFile(filepath.Join(dir, "wide.txt"), []byte("a"+strings.Repeat("é", 1500)), 0o644)
+	if r := run(t, ReadFile(NewEnv(dir, "", 5)), map[string]any{"path": "wide.txt"}); !utf8.ValidString(r.Text) {
+		t.Fatal("read_file cut a long line in the middle of a character")
 	}
 }

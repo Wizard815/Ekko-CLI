@@ -85,7 +85,7 @@ func ReadFile(env *Env) *Tool {
 			for i := start - 1; i < end; i++ {
 				line := lines[i]
 				if len(line) > 2000 {
-					line = line[:2000] + "…"
+					line = cutRune(line, 2000) + "…"
 				}
 				fmt.Fprintf(&b, "%5d\t%s\n", i+1, line)
 				if b.Len() > readMax {
