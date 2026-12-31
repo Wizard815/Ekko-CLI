@@ -9,6 +9,7 @@ import (
 	"os/exec"
 	"os/signal"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"syscall"
 	"testing"
@@ -222,5 +223,37 @@ func TestTools_PageWithAHeaderKeepsItsText(t *testing.T) {
 	got := HTMLToText(`<html><head><title>T</title><style>x{}</style></head><body><header class="top"><h1>Release notes</h1></header><main><p>The fix is in 2.4.1.</p></main><footer>(c)</footer></body></html>`)
 	if !strings.Contains(got, "Release notes") || !strings.Contains(got, "The fix is in 2.4.1.") || strings.Contains(got, "(c)") {
 		t.Fatalf("got %q", got)
+	}
+}
+
+// uvx starts markitdown as a child: when time is up both must go, and we must come back.
+func TestTools_MarkitdownThatHangsIsStoppedWithItsChildren(t *testing.T) {
+	dir := t.TempDir()
+	pid := filepath.Join(dir, "pid")
+	fake := filepath.Join(dir, "fake.sh")
+	os.WriteFile(fake, []byte("#!/bin/bash\nsleep 47 & echo $! > "+pid+"\nwait\n"), 0o755)
+	doc := filepath.Join(dir, "a.pdf")
+	os.WriteFile(doc, []byte("x"), 0o644)
+	keep := MarkitdownCmd
+	defer func() { MarkitdownCmd = keep }()
+	MarkitdownCmd = func() []string { return []string{fake} }
+	ctx, cancel := context.WithTimeout(context.Background(), 500*time.Millisecond)
+	defer cancel()
+	done := make(chan error, 1)
+	go func() { _, err := MarkdownCopy(ctx, doc, filepath.Join(dir, "out")); done <- err }()
+	select {
+	case err := <-done:
+		if err == nil {
+			t.Error("no error")
+		}
+	case <-time.After(5 * time.Second):
+		t.Error("MarkdownCopy never came back")
+	}
+	raw, _ := os.ReadFile(pid)
+	child, _ := strconv.Atoi(strings.TrimSpace(string(raw)))
+	time.Sleep(100 * time.Millisecond)
+	if stat, err := os.ReadFile(fmt.Sprintf("/proc/%d/stat", child)); child > 0 && err == nil && !strings.Contains(string(stat), ") Z ") {
+		_ = syscall.Kill(child, syscall.SIGKILL)
+		t.Error("its child still runs")
 	}
 }

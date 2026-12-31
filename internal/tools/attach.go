@@ -164,7 +164,11 @@ func MarkdownCopy(ctx context.Context, path, dir string) (string, error) {
 	defer cancel()
 	// "--" keeps a file name that starts with a dash from being read as an option.
 	args := append(append([]string{}, cmd[1:]...), "-o", out, "--", path)
-	if msg, err := exec.CommandContext(cctx, cmd[0], args...).CombinedOutput(); err != nil {
+	conv := exec.CommandContext(cctx, cmd[0], args...)
+	ownGroup(conv) // uvx runs markitdown as a child
+	conv.Cancel = func() error { return killGroup(conv) }
+	conv.WaitDelay = 2 * time.Second
+	if msg, err := conv.CombinedOutput(); err != nil {
 		os.Remove(out)
 		last := strings.TrimSpace(string(msg))
 		if i := strings.LastIndexByte(last, '\n'); i >= 0 {
