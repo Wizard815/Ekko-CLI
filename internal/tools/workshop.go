@@ -424,6 +424,9 @@ func (b *Box) Pull(ctx context.Context, files []string) (int, error) {
 		if hdr.Typeflag != tar.TypeReg || !safeRel(name) || !asked[name] {
 			continue // the room says what is in the pack, the person said what may come
 		}
+		if hdr.Size > 64<<20 {
+			return n, fmt.Errorf("%s is %d MB; at most 64 MB per file comes back this way. It was left in the room", name, hdr.Size>>20)
+		}
 		dst := filepath.Join(b.Dir, filepath.FromSlash(name))
 		if err := os.MkdirAll(filepath.Dir(dst), 0o755); err != nil {
 			return n, err
@@ -447,7 +450,7 @@ func (b *Box) Pull(ctx context.Context, files []string) (int, error) {
 		if err != nil {
 			return n, err
 		}
-		_, err = io.Copy(f, io.LimitReader(tr, 64<<20))
+		_, err = io.Copy(f, tr)
 		f.Close()
 		if err != nil {
 			return n, err

@@ -322,3 +322,14 @@ func TestTools_WorkshopPullTakesOnlyWhatWasAskedFor(t *testing.T) {
 		t.Error("a git hook nobody asked for landed on this machine")
 	}
 }
+
+func TestTools_WorkshopPullNeverCutsAFile(t *testing.T) {
+	dir := t.TempDir()
+	os.WriteFile(filepath.Join(dir, "db.bin"), []byte("mine"), 0o644)
+	b := fakeRoom(t, dir, tgz(t, [3]string{"db.bin", strings.Repeat("\x00", 64<<20+5), ""}))
+	n, err := b.Pull(context.Background(), []string{"db.bin"})
+	st, _ := os.Stat(filepath.Join(dir, "db.bin"))
+	if err == nil || n != 0 || st.Size() != 4 {
+		t.Fatalf("n %d err %v, %d bytes on disk of %d", n, err, st.Size(), 64<<20+5)
+	}
+}
