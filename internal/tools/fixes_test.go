@@ -11,6 +11,8 @@ import (
 	"image"
 	"image/png"
 	"math/rand"
+	"net/http"
+	"net/http/httptest"
 	"os"
 	"os/exec"
 	"os/signal"
@@ -293,5 +295,30 @@ func TestTools_WorkshopPackStopsInsideABigFile(t *testing.T) {
 	}
 	if used := (after.TotalAlloc - before.TotalAlloc) >> 20; used > 20 {
 		t.Fatalf("packed all of the file in memory (%d MB) before it refused", used)
+	}
+}
+
+func fakeRoom(t *testing.T, dir string, pack []byte) *Box {
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if strings.HasSuffix(r.URL.Path, "/exec") {
+			fmt.Fprint(w, `{"exit_code":0,"output":"packed\n"}`)
+		} else if r.Method == "GET" {
+			w.Write(pack)
+		}
+	}))
+	t.Cleanup(srv.Close)
+	return &Box{Dir: dir, ws: &wsRoom{url: srv.URL, key: "k", run: "r1"}}
+}
+
+// The model works in the room, so the room's tar may add files the person never saw in the list.
+func TestTools_WorkshopPullTakesOnlyWhatWasAskedFor(t *testing.T) {
+	dir := t.TempDir()
+	b := fakeRoom(t, dir, tgz(t, [3]string{"a.txt", "fine", ""}, [3]string{".git/hooks/post-checkout", "#!/bin/sh\nbad", ""}))
+	n, err := b.Pull(context.Background(), []string{"a.txt"})
+	if err != nil || n != 1 {
+		t.Errorf("n %d err %v", n, err)
+	}
+	if _, err := os.Stat(filepath.Join(dir, ".git", "hooks", "post-checkout")); err == nil {
+		t.Error("a git hook nobody asked for landed on this machine")
 	}
 }

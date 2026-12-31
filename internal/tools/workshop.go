@@ -378,8 +378,10 @@ func safeRel(p string) bool {
 // folder, never through a link that leads out of it.
 func (b *Box) Pull(ctx context.Context, files []string) (int, error) {
 	var list strings.Builder
+	asked := map[string]bool{}
 	for _, f := range files {
 		if safeRel(f) {
+			asked[strings.TrimPrefix(filepath.ToSlash(f), "./")] = true
 			list.WriteString(f + "\n")
 		}
 	}
@@ -419,8 +421,8 @@ func (b *Box) Pull(ctx context.Context, files []string) (int, error) {
 			return n, err
 		}
 		name := strings.TrimPrefix(filepath.ToSlash(hdr.Name), "./")
-		if hdr.Typeflag != tar.TypeReg || !safeRel(name) {
-			continue
+		if hdr.Typeflag != tar.TypeReg || !safeRel(name) || !asked[name] {
+			continue // the room says what is in the pack, the person said what may come
 		}
 		dst := filepath.Join(b.Dir, filepath.FromSlash(name))
 		if err := os.MkdirAll(filepath.Dir(dst), 0o755); err != nil {
