@@ -508,32 +508,20 @@ func (c *Config) ModelName() string {
 	return ""
 }
 
-// Save writes the file-backed part of the config (never env values).
+// TrustMCP remembers that the user said yes to a project's .mcp.json.
+func (c *Config) TrustMCP(path string) error {
+	c.TrustedMCP = append(c.TrustedMCP, path)
+	return c.SetKey("trusted_mcp", c.TrustedMCP)
+}
+
+// Save writes the model servers and MCP servers to the settings file. The rest
+// of the file stays as it is: what this run got from flags or the environment
+// is not a setting, and a key this version doesn't know is not lost.
 func (c *Config) Save() error {
-	out := *c
-	out.Providers = map[string]Provider{}
-	for n, p := range c.Providers {
-		if n != "env" {
-			out.Providers[n] = p
-		}
-	}
-	if out.Provider == "env" {
-		out.Provider = ""
-	}
-	out.MCP = map[string]MCPServer{}
-	for n, s := range c.MCP {
-		if s.From == "config" {
-			out.MCP[n] = s
-		}
-	}
-	raw, err := json.MarshalIndent(out, "", "  ")
-	if err != nil {
+	if err := c.SaveProviders(); err != nil {
 		return err
 	}
-	if err := os.MkdirAll(c.Home, 0o700); err != nil {
-		return err
-	}
-	return os.WriteFile(c.Path, append(raw, '\n'), 0o600)
+	return c.SaveMCP()
 }
 
 // CoordinatorOn reports whether chats on this PC may reach each other. On

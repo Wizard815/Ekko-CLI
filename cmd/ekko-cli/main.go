@@ -320,8 +320,7 @@ func main() {
 				line, _ := bufio.NewReader(os.Stdin).ReadString('\n')
 				if a := strings.ToLower(strings.TrimSpace(line)); a == "y" || a == "yes" {
 					ok = true
-					cfg.TrustedMCP = append(cfg.TrustedMCP, path)
-					if err := cfg.Save(); err != nil {
+					if err := cfg.TrustMCP(path); err != nil {
 						fmt.Fprintln(os.Stderr, "couldn't save that answer:", err)
 					}
 				}
@@ -987,12 +986,19 @@ func setup() {
 		}
 		p.Model = pick
 		vision := ask(r, "A vision model for pictures, if the main model can't see (empty: the main model looks itself)", cfg.VisionModel)
-		cfg.VisionModel = vision
+		if vision != cfg.VisionModel {
+			if err := cfg.SetKey("vision_model", vision); err != nil {
+				fatal(err)
+			}
+		}
 	}
 	cfg.Providers[name] = p
 	delete(cfg.Providers, "env")
 	cfg.Provider, cfg.Model = name, ""
 	if err := cfg.Save(); err != nil {
+		fatal(err)
+	}
+	if err := cfg.DelKey("model"); err != nil { // the server's own model is the default now
 		fatal(err)
 	}
 	fmt.Printf("Saved %s. Run `ekko-cli doctor` to check it, then `ekko-cli` to chat.\n", cfg.Path)

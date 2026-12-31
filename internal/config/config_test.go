@@ -3,6 +3,7 @@ package config
 import (
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 )
@@ -247,5 +248,43 @@ func TestConfig_NewHomeWins(t *testing.T) {
 	}
 	if fi, err := os.Lstat(filepath.Join(home, ".studio-cli")); err != nil || !fi.IsDir() {
 		t.Fatal("the old folder was touched")
+	}
+}
+
+// What a run got from flags or the environment (--full, STUDIO_CLI_GUARD_URL)
+// must not become the setting of every later chat, and a setting this version
+// doesn't know must survive.
+func TestConfig_SaveWritesNoFlagsAndDropsNothing(t *testing.T) {
+	home := clean(t)
+	path := filepath.Join(home, "config.json")
+	os.WriteFile(path, []byte(`{"mode":"ask","model":"mine","from_the_future":{"a":1}}`), 0o600)
+	t.Setenv("STUDIO_CLI_GUARD_URL", "http://guard:8188")
+	for name, save := range map[string]func(c *Config) error{
+		"Save":     func(c *Config) error { return c.Save() },
+		"TrustMCP": func(c *Config) error { return c.TrustMCP("/work/.mcp.json") },
+	} {
+		c, err := Load()
+		if err != nil {
+			t.Fatal(err)
+		}
+		c.Mode = "full" // --full
+		c.MaxTurns = 3  // --max-turns
+		c.Providers["argos"] = Provider{BaseURL: "http://argos/v1"}
+		if err := save(c); err != nil {
+			t.Fatal(err)
+		}
+		raw, _ := os.ReadFile(path)
+		for _, bad := range []string{"full", "guard", "max_turns"} {
+			if strings.Contains(string(raw), bad) {
+				t.Errorf("%s wrote %q into the settings:\n%s", name, bad, raw)
+			}
+		}
+		if !strings.Contains(string(raw), "from_the_future") {
+			t.Errorf("%s dropped a setting it doesn't know:\n%s", name, raw)
+		}
+	}
+	c, _ := Load()
+	if !slices.Contains(c.TrustedMCP, "/work/.mcp.json") || c.Providers["argos"].BaseURL == "" {
+		t.Fatalf("not saved: %+v %+v", c.TrustedMCP, c.Providers)
 	}
 }
