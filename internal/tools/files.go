@@ -185,6 +185,9 @@ func WriteFile(env *Env) *Tool {
 			_, statErr := os.Stat(path)
 			mode := os.FileMode(0o644)
 			if st, err := os.Stat(path); err == nil {
+				if !st.Mode().IsRegular() {
+					return notPlain(a.Path)
+				}
 				mode = st.Mode().Perm()
 			}
 			if err := replaceFile(path, []byte(a.Content), mode); err != nil {

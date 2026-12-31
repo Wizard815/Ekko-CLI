@@ -198,3 +198,22 @@ func TestTools_WritesKeepLinksModeAndHardLinks(t *testing.T) {
 		t.Errorf("the hard link was cut: %q", got)
 	}
 }
+
+func TestTools_WriteFileRefusesAPipe(t *testing.T) {
+	dir := t.TempDir()
+	if exec.Command("mkfifo", filepath.Join(dir, "pipe")).Run() != nil {
+		t.Skip("no mkfifo here")
+	}
+	done := make(chan Result, 1)
+	go func() {
+		done <- run(t, WriteFile(NewEnv(dir, "", 5)), map[string]any{"path": "pipe", "content": "x"})
+	}()
+	select {
+	case r := <-done:
+		if !r.IsError {
+			t.Fatal(r.Text)
+		}
+	case <-time.After(2 * time.Second):
+		t.Fatal("write_file waits on a pipe for ever")
+	}
+}
