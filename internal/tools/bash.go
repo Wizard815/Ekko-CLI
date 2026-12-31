@@ -365,9 +365,14 @@ func (e *Env) startJob(command string, keys map[string]string) Result {
 
 // KillJobs stops every background job (when the chat ends).
 func (e *Env) KillJobs() {
+	// stop takes the lock itself, so work on a copy.
 	e.mu.Lock()
-	defer e.mu.Unlock()
+	jobs := make([]*job, 0, len(e.jobs))
 	for _, j := range e.jobs {
+		jobs = append(jobs, j)
+	}
+	e.mu.Unlock()
+	for _, j := range jobs {
 		select {
 		case <-j.done:
 		default:
