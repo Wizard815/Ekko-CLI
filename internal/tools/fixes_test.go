@@ -10,10 +10,12 @@ import (
 	"hash/crc32"
 	"image"
 	"image/png"
+	"math/rand"
 	"os"
 	"os/exec"
 	"os/signal"
 	"path/filepath"
+	"runtime"
 	"strconv"
 	"strings"
 	"syscall"
@@ -273,5 +275,23 @@ func TestTools_PictureThatUnpacksHugeIsRefused(t *testing.T) {
 	binary.BigEndian.PutUint32(raw[29:], crc32.ChecksumIEEE(raw[12:29]))
 	if _, err := EncodeImage(raw); err == nil || !strings.Contains(err.Error(), "40000x40000") {
 		t.Fatalf("err %v", err)
+	}
+}
+
+func TestTools_WorkshopPackStopsInsideABigFile(t *testing.T) {
+	dir := t.TempDir()
+	big := make([]byte, 48<<20)
+	rand.New(rand.NewSource(1)).Read(big)
+	os.WriteFile(filepath.Join(dir, "video.bin"), big, 0o644)
+	big = nil
+	var before, after runtime.MemStats
+	runtime.ReadMemStats(&before)
+	_, _, err := packDir(dir, 1<<20)
+	runtime.ReadMemStats(&after)
+	if err == nil || !strings.Contains(err.Error(), "too big") {
+		t.Fatalf("err %v", err)
+	}
+	if used := (after.TotalAlloc - before.TotalAlloc) >> 20; used > 20 {
+		t.Fatalf("packed all of the file in memory (%d MB) before it refused", used)
 	}
 }

@@ -213,9 +213,24 @@ func StartWorkshopBox(ctx context.Context, o WorkshopOptions) (*Box, error) {
 	return b, nil
 }
 
+// fullBuffer refuses what goes past max, so one huge file is not packed whole first.
+type fullBuffer struct {
+	bytes.Buffer
+	max int64
+	err error
+}
+
+func (b *fullBuffer) Write(p []byte) (int, error) {
+	if int64(b.Len()+len(p)) > b.max {
+		return 0, b.err
+	}
+	return b.Buffer.Write(p)
+}
+
 // packDir packs a folder as tar.gz, links left out, and refuses one that is too big.
 func packDir(dir string, max int64) ([]byte, int, error) {
-	var buf bytes.Buffer
+	tooBig := fmt.Errorf("the folder is over %d MB packed, too big to copy into a Workshop clean room. Start in a smaller folder, or use --sandbox docker", max>>20)
+	buf := fullBuffer{max: max, err: tooBig}
 	gz := gzip.NewWriter(&buf)
 	tw := tar.NewWriter(gz)
 	files := 0
@@ -256,9 +271,6 @@ func packDir(dir string, max int64) ([]byte, int, error) {
 			return err
 		}
 		files++
-		if int64(buf.Len()) > max {
-			return fmt.Errorf("the folder is over %d MB packed, too big to copy into a Workshop clean room. Start in a smaller folder, or use --sandbox docker", max>>20)
-		}
 		return nil
 	})
 	if err != nil {
@@ -269,9 +281,6 @@ func packDir(dir string, max int64) ([]byte, int, error) {
 	}
 	if err := gz.Close(); err != nil {
 		return nil, 0, err
-	}
-	if int64(buf.Len()) > max {
-		return nil, 0, fmt.Errorf("the folder is over %d MB packed, too big to copy into a Workshop clean room", max>>20)
 	}
 	return buf.Bytes(), files, nil
 }
