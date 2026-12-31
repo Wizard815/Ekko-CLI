@@ -4,15 +4,16 @@ import (
 	"bytes"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 
-	"github.com/Wizard815/hermes-studio/packages/studio-cli/internal/agent"
-	"github.com/Wizard815/hermes-studio/packages/studio-cli/internal/config"
-	"github.com/Wizard815/hermes-studio/packages/studio-cli/internal/guard"
-	"github.com/Wizard815/hermes-studio/packages/studio-cli/internal/llm"
-	"github.com/Wizard815/hermes-studio/packages/studio-cli/internal/mcp"
-	"github.com/Wizard815/hermes-studio/packages/studio-cli/internal/tools"
+	"github.com/Wizard815/Ekko-CLI/internal/agent"
+	"github.com/Wizard815/Ekko-CLI/internal/config"
+	"github.com/Wizard815/Ekko-CLI/internal/guard"
+	"github.com/Wizard815/Ekko-CLI/internal/llm"
+	"github.com/Wizard815/Ekko-CLI/internal/mcp"
+	"github.com/Wizard815/Ekko-CLI/internal/tools"
 )
 
 // barIn is a bar on a made-up 100x30 terminal in dir, with nothing drawn.
@@ -28,7 +29,11 @@ func barIn(t *testing.T, dir string) (*bar, *bytes.Buffer) {
 	return b, chat
 }
 
+// typeKeys holds the lock like the keyboard reader does: a page may be
+// connecting to a server in the background.
 func (b *bar) typeKeys(s string) {
+	b.r.mu.Lock()
+	defer b.r.mu.Unlock()
 	b.keys([]byte(s))
 	b.escAlone() // what the keyboard reader does a moment after a lone Esc
 	b.suggest()
@@ -372,6 +377,8 @@ func TestBar_OutputGoesAboveTheBar(t *testing.T) {
 // ---- /settings ----
 
 func (b *bar) rowTexts() []string {
+	b.r.mu.Lock()
+	defer b.r.mu.Unlock()
 	var out []string
 	for _, r := range b.panel.shown() {
 		out = append(out, r.text)
@@ -381,12 +388,15 @@ func (b *bar) rowTexts() []string {
 
 func (b *bar) pick(t *testing.T, text string) {
 	t.Helper()
-	for i, r := range b.panel.shown() {
-		if strings.Contains(r.text, text) {
-			b.panel.sel = i
-			b.typeKeys("\r")
-			return
-		}
+	b.r.mu.Lock()
+	at := slices.IndexFunc(b.panel.shown(), func(r prow) bool { return strings.Contains(r.text, text) })
+	if at >= 0 {
+		b.panel.sel = at
+	}
+	b.r.mu.Unlock()
+	if at >= 0 {
+		b.typeKeys("\r")
+		return
 	}
 	t.Fatalf("no row %q in %v", text, b.rowTexts())
 }
@@ -417,7 +427,7 @@ func TestPanel_AddAServerWithAPastedKey(t *testing.T) {
 		t.Fatalf("saved server %+v", cfg.Providers)
 	}
 	if config.Getenv(p.KeyEnv) != "sk-or-secret-123" || os.Getenv(p.KeyEnv) != "" {
-		t.Fatal("the key should be readable by Ithaca and not put into the environment the model's bash inherits")
+		t.Fatal("the key should be readable by ekko-cli and not put into the environment the model's bash inherits")
 	}
 	raw, _ := os.ReadFile(cfg.Path)
 	if strings.Contains(string(raw), "sk-or-secret") || !strings.Contains(string(raw), "openrouter") {
@@ -552,7 +562,7 @@ func TestREPL_BashIsShownAsWhatItDoes(t *testing.T) {
 }
 
 func TestPanel_SavedKeysAreGuarded(t *testing.T) {
-	for _, cmd := range []string{"cat ~/.ithaca/keys.env", "grep KEY keys.env", "head /home/me/.ithaca/keys.env"} {
+	for _, cmd := range []string{"cat ~/.ekko-cli/keys.env", "grep KEY keys.env", "head /home/me/.ekko-cli/keys.env"} {
 		if !agent.Prying(cmd) {
 			t.Errorf("%q reads the saved keys and should be asked about in every mode", cmd)
 		}

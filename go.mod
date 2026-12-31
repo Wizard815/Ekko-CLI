@@ -1,4 +1,4 @@
-module github.com/Wizard815/hermes-studio/packages/studio-cli
+module github.com/Wizard815/Ekko-CLI
 
 go 1.24.0
 

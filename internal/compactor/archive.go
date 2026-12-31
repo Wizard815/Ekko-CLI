@@ -9,7 +9,7 @@ import (
 	"os"
 	"path/filepath"
 
-	"github.com/Wizard815/hermes-studio/packages/studio-cli/internal/llm"
+	"github.com/Wizard815/Ekko-CLI/internal/llm"
 )
 
 // Entry is one archived message. It is its own type (not llm.Message, whose

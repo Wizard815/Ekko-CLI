@@ -8,8 +8,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/Wizard815/hermes-studio/packages/studio-cli/internal/fakes"
-	"github.com/Wizard815/hermes-studio/packages/studio-cli/internal/llm"
+	"github.com/Wizard815/Ekko-CLI/internal/fakes"
+	"github.com/Wizard815/Ekko-CLI/internal/llm"
 )
 
 // otherChat saves a second chat on the same "PC".
@@ -98,7 +98,7 @@ func TestAgent_AskedChatGetsNoMoreRightsThanTheAsker(t *testing.T) {
 	if !strings.Contains(a.listChats(), "open in a window now") {
 		t.Errorf("list should mark it: %s", a.listChats())
 	}
-	if err := a.Resume("c-fans"); err == nil || !strings.Contains(err.Error(), "open in another Ithaca") {
+	if err := a.Resume("c-fans"); err == nil || !strings.Contains(err.Error(), "open in another ekko-cli") {
 		t.Errorf("two programs must not open one chat: %v", err)
 	}
 	// A lock left by a program that is gone doesn't count.

@@ -1,4 +1,4 @@
-// Package config reads Ithaca's settings: a JSON file, then the
+// Package config reads ekko-cli's settings: a JSON file, then the
 // environment, then flags. Secrets are named by env var, never stored.
 package config
 
@@ -12,7 +12,7 @@ import (
 	"sort"
 	"strings"
 
-	"github.com/Wizard815/hermes-studio/packages/studio-cli/internal/runs"
+	"github.com/Wizard815/Ekko-CLI/internal/runs"
 )
 
 // Provider is one OpenAI-compatible endpoint.
@@ -29,7 +29,7 @@ type RunApp struct {
 	KeyEnv string `json:"key_env,omitempty"` // the env var that holds the key
 }
 
-// RunApps is every run gateway Ithaca knows: the settings file's, then
+// RunApps is every run gateway ekko-cli knows: the settings file's, then
 // STUDIO_CLI_RUNS_<NAME>_URL and _KEY from the environment (they win).
 func (c *Config) RunApps() map[string]*runs.App {
 	out := map[string]*runs.App{}
@@ -60,7 +60,7 @@ type MCPServer struct {
 	Raw bool `json:"-"`
 }
 
-// StudioLink is a Hermes Studio on this or another machine.
+// StudioLink is an Ekko Studio on this or another machine.
 type StudioLink struct {
 	URL      string `json:"url,omitempty"`
 	TokenEnv string `json:"token_env,omitempty"` // default STUDIO_TOKEN, then HERMES_WEB_UI_TOKEN
@@ -114,7 +114,7 @@ func (g Guard) Scans(kind string) bool {
 	return false
 }
 
-// WorkshopLink is where Workshop is and which key Ithaca uses there.
+// WorkshopLink is where Workshop is and which key ekko-cli uses there.
 type WorkshopLink struct {
 	URL    string `json:"url,omitempty"`     // e.g. http://unraid:8175 (no /mcp)
 	KeyEnv string `json:"key_env,omitempty"` // the variable (or keys.env entry) with the key
@@ -221,13 +221,13 @@ type Config struct {
 	// Bar: false turns off the text bar pinned to the bottom of the terminal (the menu and the footer with it);
 	// true turns it on where it is off by default (a Windows console). STUDIO_CLI_BAR=on|off wins.
 	Bar *bool `json:"bar,omitempty"`
-	// LoopCut: false stops Ithaca from cutting replies that repeat themselves.
+	// LoopCut: false stops ekko-cli from cutting replies that repeat themselves.
 	LoopCut *bool `json:"loop_cut,omitempty"`
 	// Forget: true gives the model a forget tool to drop old tool results itself.
 	Forget bool `json:"forget,omitempty"`
 	// Workshop is the house's Workshop (throwaway jobs and workspaces): its
 	// address and the name of the variable or keys.env entry that holds this
-	// caller's key. Set it in /settings → Workshop or with `ithaca workshop connect`.
+	// caller's key. Set it in /settings → Workshop or with `ekko-cli workshop connect`.
 	// STUDIO_WORKSHOP_URL and STUDIO_WORKSHOP_KEY still work when it is empty.
 	Workshop WorkshopLink `json:"workshop,omitempty"`
 	// PromptsOff names add-on prompts (files in <home>/prompts) that are not added to chats.
@@ -239,13 +239,13 @@ type Config struct {
 	Homelab    *bool    `json:"homelab,omitempty"` // false: don't add Studio, Radio Tower, Workshop from env
 	// Theme: one of ui.Themes (default, light, dark, forest, castle …). Colors overrides parts of it
 	// (title, accent, prompt, warn, dim) with "#rrggbb" or a 0-255 colour number.
-	// Coordinator: false turns off the chats tool and `ithaca coordinator`: chats on this PC then can't read or ask each other.
+	// Coordinator: false turns off the chats tool and `ekko-cli coordinator`: chats on this PC then can't read or ask each other.
 	Coordinator *bool `json:"coordinator,omitempty"`
 	// GetMyTools: when on, the MCP servers' tools sit behind a tool picker
 	// (get_tool, use_tool, put_back) and the model holds only the basic tools.
 	// /getmytools turns it on or off; STUDIO_CLI_GETMYTOOLS=on|off wins.
 	GetMyTools GetMyTools `json:"getmytools,omitempty"`
-	// Keys: false turns off the key vault for agents (the keys tool and bash's keys); `ithaca key` still works.
+	// Keys: false turns off the key vault for agents (the keys tool and bash's keys); `ekko-cli key` still works.
 	Keys *bool `json:"keys,omitempty"`
 	// Effort is sent to the model server as reasoning_effort: minimal, low, medium, high, xhigh or max. Empty sends nothing.
 	Effort string `json:"effort,omitempty"`
@@ -260,8 +260,9 @@ type Config struct {
 	Path string `json:"-"`
 }
 
-// Home is Ithaca's own folder: STUDIO_CLI_HOME, else ~/.ithaca. The program was
-// called studio-cli, so a ~/.studio-cli from then moves there once.
+// Home is ekko-cli's own folder: STUDIO_CLI_HOME, else ~/.ekko-cli. The program was
+// called studio-cli and then Ithaca, so a ~/.ithaca or ~/.studio-cli from then
+// moves there once.
 func Home() string {
 	if h := os.Getenv("STUDIO_CLI_HOME"); h != "" {
 		return h
@@ -270,7 +271,15 @@ func Home() string {
 	if err != nil {
 		home = "."
 	}
-	return adoptHome(filepath.Join(home, ".ithaca"), filepath.Join(home, ".studio-cli"))
+	dir := filepath.Join(home, ".ekko-cli")
+	// Newest first: a machine that was renamed before has ~/.studio-cli as a
+	// link to ~/.ithaca, and that link keeps working through the new one.
+	for _, name := range []string{".ithaca", ".studio-cli"} {
+		if old := filepath.Join(home, name); isDir(old) {
+			return adoptHome(dir, old)
+		}
+	}
+	return dir
 }
 
 // adoptHome renames the old settings folder to the new name and leaves a link
@@ -282,12 +291,12 @@ func adoptHome(dir, old string) string {
 	if _, err := os.Lstat(dir); err == nil {
 		return dir
 	}
-	if _, err := os.Stat(old); err != nil {
+	if !isDir(old) {
 		return dir
 	}
 	if err := os.Rename(old, dir); err != nil {
 		if _, err := os.Lstat(dir); err == nil {
-			return dir // another Ithaca just moved it
+			return dir // another ekko-cli just moved it
 		}
 		return old
 	}
@@ -295,6 +304,11 @@ func adoptHome(dir, old string) string {
 		return old
 	}
 	return dir
+}
+
+func isDir(p string) bool {
+	fi, err := os.Stat(p)
+	return err == nil && fi.IsDir()
 }
 
 // Load reads the config file (if any) and applies the environment.
@@ -345,7 +359,7 @@ func (c *Config) env() {
 	// One endpoint from the environment becomes the provider "env" and wins.
 	base, keyEnv := os.Getenv("STUDIO_CLI_BASE_URL"), "STUDIO_CLI_API_KEY"
 	if base == "" && c.Provider == "" && len(c.Providers) == 0 {
-		// The names Hermes Studio already uses for Argos.
+		// The names Ekko Studio already uses for Argos.
 		if a := os.Getenv("ARGOS_URL"); a != "" {
 			base, keyEnv = a, "ARGOS_API_KEY"
 			if !strings.HasSuffix(strings.TrimRight(base, "/"), "/v1") {
@@ -403,7 +417,7 @@ func (c *Config) env() {
 	}
 }
 
-// homelab adds the house's MCP servers from the env names Hermes Studio uses.
+// homelab adds the house's MCP servers from the env names Ekko Studio uses.
 func (c *Config) homelab() {
 	add := func(name, urlEnv, keyEnv string) {
 		u := os.Getenv(urlEnv)
@@ -429,7 +443,7 @@ func (c *Config) homelab() {
 			c.MCP["argos"] = s
 		}
 	}
-	// Hermes Studio's own MCP server is a local command that talks to Studio.
+	// Ekko Studio's own MCP server is a local command that talks to Studio.
 	// Off by default: the built-in studio tool covers chats without Node (STUDIO_CLI_STUDIO_MCP=on adds all of Studio's tools).
 	if u := os.Getenv("HERMES_WEB_UI_URL"); u != "" && os.Getenv("HERMES_WEB_UI_TOKEN") != "" && os.Getenv("STUDIO_CLI_STUDIO_MCP") == "on" {
 		if _, ok := c.MCP["studio"]; !ok {
@@ -464,7 +478,7 @@ func (c *Config) Active() (Provider, string, string, error) {
 	}
 	p, ok := c.Providers[name]
 	if !ok || p.BaseURL == "" {
-		return Provider{}, "", "", fmt.Errorf("no model server is set. Run `ithaca setup`, or set STUDIO_CLI_BASE_URL (for Argos: http://<argos>:8080/v1) and STUDIO_CLI_MODEL")
+		return Provider{}, "", "", fmt.Errorf("no model server is set. Run `ekko-cli setup`, or set STUDIO_CLI_BASE_URL (for Argos: http://<argos>:8080/v1) and STUDIO_CLI_MODEL")
 	}
 	key := ""
 	if p.KeyEnv != "" {
@@ -534,7 +548,7 @@ func (c *Config) CoordinatorOn() bool {
 	return c.Coordinator == nil || *c.Coordinator
 }
 
-// GetMyTools is the built-in tool picker (docs/ithaca.md, "getmytools").
+// GetMyTools is the built-in tool picker (docs/ekko-cli.md, "getmytools").
 type GetMyTools struct {
 	On    bool   `json:"on,omitempty"`
 	Model string `json:"model,omitempty"` // the decision model; empty = the chat's model

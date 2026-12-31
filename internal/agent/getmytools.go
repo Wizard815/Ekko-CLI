@@ -12,10 +12,10 @@ import (
 	"strings"
 	"time"
 
-	"github.com/Wizard815/hermes-studio/packages/studio-cli/internal/config"
-	"github.com/Wizard815/hermes-studio/packages/studio-cli/internal/getmytools"
-	"github.com/Wizard815/hermes-studio/packages/studio-cli/internal/llm"
-	"github.com/Wizard815/hermes-studio/packages/studio-cli/internal/tools"
+	"github.com/Wizard815/Ekko-CLI/internal/config"
+	"github.com/Wizard815/Ekko-CLI/internal/getmytools"
+	"github.com/Wizard815/Ekko-CLI/internal/llm"
+	"github.com/Wizard815/Ekko-CLI/internal/tools"
 )
 
 // getmytools, built in: when it is on, the MCP servers' tools are not in the
@@ -441,7 +441,7 @@ func holds(xs []string, x string) bool {
 	return false
 }
 
-// gmtVectors is the kept tool vectors for one embedding model (memory + ~/.ithaca/getmytools/vectors-<model>.json).
+// gmtVectors is the kept tool vectors for one embedding model (memory + ~/.ekko-cli/getmytools/vectors-<model>.json).
 func (a *Agent) gmtVectors(model string) *getmytools.Vectors {
 	a.gmtMu.Lock()
 	defer a.gmtMu.Unlock()

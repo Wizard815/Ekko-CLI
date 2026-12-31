@@ -2,8 +2,8 @@ package ui
 
 import (
 	"bytes"
-	"github.com/Wizard815/hermes-studio/packages/studio-cli/internal/agent"
-	"github.com/Wizard815/hermes-studio/packages/studio-cli/internal/tools"
+	"github.com/Wizard815/Ekko-CLI/internal/agent"
+	"github.com/Wizard815/Ekko-CLI/internal/tools"
 	"os"
 	"path/filepath"
 	"reflect"

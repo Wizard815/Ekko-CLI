@@ -9,7 +9,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/Wizard815/hermes-studio/packages/studio-cli/internal/fakes"
+	"github.com/Wizard815/Ekko-CLI/internal/fakes"
 )
 
 // TestMain doubles as a tiny stdio MCP server when asked to.

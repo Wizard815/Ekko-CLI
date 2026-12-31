@@ -12,7 +12,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/Wizard815/hermes-studio/packages/studio-cli/internal/llm"
+	"github.com/Wizard815/Ekko-CLI/internal/llm"
 )
 
 // Meta is the first line of a session file.
@@ -79,7 +79,7 @@ func (s Store) Load(id string) (Meta, []llm.Message, error) {
 	var meta Meta
 	f, err := os.Open(s.path(id))
 	if err != nil {
-		return meta, nil, fmt.Errorf("no saved chat %q. `ithaca sessions` lists them", id)
+		return meta, nil, fmt.Errorf("no saved chat %q. `ekko-cli sessions` lists them", id)
 	}
 	defer f.Close()
 	sc := bufio.NewScanner(f)

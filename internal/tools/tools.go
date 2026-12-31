@@ -11,8 +11,8 @@ import (
 	"strings"
 	"sync"
 
-	"github.com/Wizard815/hermes-studio/packages/studio-cli/internal/llm"
-	"github.com/Wizard815/hermes-studio/packages/studio-cli/internal/vault"
+	"github.com/Wizard815/Ekko-CLI/internal/llm"
+	"github.com/Wizard815/Ekko-CLI/internal/vault"
 )
 
 // Kinds decide what needs Wizard's Yes (see agent/permission.go).

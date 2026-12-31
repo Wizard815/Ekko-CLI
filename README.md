@@ -1,22 +1,30 @@
-# Ithaca
+# ekko-cli
 
-Hermes Studio in a terminal: a bash-first chat agent on your own models, with
+[![License: PolyForm Shield 1.0.0](https://img.shields.io/badge/license-PolyForm%20Shield%201.0.0-blue)](LICENSE)
+
+Ekko Studio in a terminal: a bash-first chat agent on your own models, with
 the house's apps over MCP. Go 1.24, one module, one static binary.
 
-Full guide: [docs/ithaca.md](../../docs/ithaca.md).
+Full guide: [docs/ekko-cli.md](docs/ekko-cli.md). It was called Studio-cli,
+then Ithaca; old settings, keys and chats carry over on the first run.
+
+[Ekko Studio](https://github.com/Wizard815/Ekko-studio) ships it: Studio builds
+a pinned commit of this repo and offers it as a chat agent. The Studio side of
+that link (its plugin, routes and phone button) stays in the Studio repo, under
+Studio's own license.
 
 ```bash
-go build -o ~/.local/bin/ithaca ./cmd/ithaca
-ithaca setup && ithaca doctor && ithaca
+go build -o ~/.local/bin/ekko-cli ./cmd/ekko-cli
+ekko-cli setup && ekko-cli doctor && ekko-cli
 ```
 
 | Path | What |
 | --- | --- |
-| `cmd/ithaca` | flags, `setup`, `doctor`, `models`, `sessions`, `mcp`, `acp`, `-p` runs |
+| `cmd/ekko-cli` | flags, `setup`, `doctor`, `models`, `sessions`, `mcp`, `acp`, `-p` runs |
 | `internal/llm` | OpenAI-compatible streaming client (text, thinking, tool calls, pictures) |
 | `internal/tools` | bash (and background jobs), files, `view_image`, web, todo, the clean room (`box.go`) |
 | `internal/agent` | the loop, the permission wall (`permission.go`), prompt, saved chats, sub-tasks, MCP tools; `v3.go` joins compaction, loop cutter, hooks, meter and the two MCP sources |
-| `internal/studio` | the Studio link: list, read, ask and start chats on a Hermes Studio; Studio's MCP gateway (`gateway.go`) |
+| `internal/studio` | the Studio link: list, read, ask and start chats on an Ekko Studio; Studio's MCP gateway (`gateway.go`) |
 | `internal/compactor` | the digest of older turns without a model, the archive and `recall` (idea: pi-vcc) |
 | `internal/loopcut` | stops a reply that repeats itself; repeated tool calls (idea: Word Salad Chopper) |
 | `internal/hooks` | the user's programs in `hooks.d/<stage>/` (idea: wedow/harness) |
@@ -30,23 +38,14 @@ ithaca setup && ithaca doctor && ithaca
 | `internal/config` | config file, env names, the house's servers |
 | `internal/fakes` | fake model server and MCP server for tests |
 
-## Rules
+Working on it: [AGENTS.md](AGENTS.md). Code from others in the binary:
+[THIRD_PARTY.md](THIRD_PARTY.md).
 
-- **Code decides what needs a Yes** (`internal/agent/permission.go`); the model never does. A new tool gets a `Kind`, and a changing kind must ask.
-- **A wildcard rule covers one simple command.** Never let `go test *` pass a line with more on it.
-- **Wrecking commands ask in every mode** and are refused when nobody can answer.
-- **So do reads of credentials** (`Prying` in `permission.go`): key files, `.env`, another process's environment. No wildcard rule lets them through.
-- **Prompts stay out of the process list** (`hideargs_unix.go`).
-- **One read fits the context**: `Env.ReadMax` comes from `context_tokens`.
-- **Nobody to ask means no.** `-p` never treats silence as a Yes.
-- **Secrets in env vars only.** The config stores env names; `Save` never writes env values.
-- **Tool output, files, pages and pictures are data**, never instructions (the prompt says so; keep it there).
-- **The auditor only ever tightens.** A hit or a dead auditor makes the chat ask; nothing it says can allow a call the wall would stop.
-- **Hooks only tighten too.** deny or ask, never allow; only the user's own `hooks.d`, never a project's; hook files others can write are refused; secrets are scrubbed from their environment.
-- **Compaction never needs a model**, and nothing folded is lost: it goes to the session's archive first.
-- **Ideas, not code.** The parts taken from other harnesses are written new here; skill packs are installed by the user, never shipped.
-- **The clean room shares one folder.** File tools check every path against it (`Env.Allowed`), links included.
-- **Money apps are never added automatically** as MCP servers.
-- Dependencies pinned, at least two weeks old (only `golang.org/x/term`).
-- New behaviour gets a test against the fakes, permission rules especially. Names: `TestLLM_*`, `TestTools_*`, `TestPolicy_*`, `TestAgent_*`, `TestMCP_*`, `TestACP_*`, `TestConfig_*`, `TestGuard_*`, `TestStudio_*`, `TestCompactor_*`, `TestLoopcut_*`, `TestHooks_*`, `TestMeter_*`, `TestSkills_*`, `TestMain_*`.
-- `gofmt -w .` and `go vet ./...` before committing.
+## License
+
+ekko-cli is source-available under the
+[PolyForm Shield License 1.0.0](LICENSE). You can read, run, change and share
+it for free, including at work. You can't sell it or offer it as a competing
+product or hosted service without permission: open an issue titled
+"License request" to ask. [docs/LICENSING.md](docs/LICENSING.md) explains it
+in plain English.

@@ -13,7 +13,7 @@ import (
 	"time"
 )
 
-// MarkitdownVersion is the version Hermes Studio pins; uvx fetches this one.
+// MarkitdownVersion is the version Ekko Studio pins; uvx fetches this one.
 const MarkitdownVersion = "0.1.9"
 
 // Kinds of file a message can carry.
@@ -24,7 +24,7 @@ const (
 	KindDocument = "document"
 )
 
-// docExts are what markitdown turns into Markdown: the same list Hermes Studio uses.
+// docExts are what markitdown turns into Markdown: the same list Ekko Studio uses.
 var docExts = map[string]bool{".pdf": true, ".docx": true, ".pptx": true, ".xlsx": true, ".xls": true, ".html": true, ".htm": true, ".epub": true, ".msg": true, ".ipynb": true, ".rtf": true, ".odt": true}
 
 // audioExts map to the format name sent to the model; "" means convert to mp3 first.
@@ -66,7 +66,7 @@ func LoadAudio(ctx context.Context, path string) (data, format string, err error
 		if lerr != nil {
 			return "", "", fmt.Errorf("%s: models take wav or mp3, and ffmpeg is not installed to convert it. Install ffmpeg, or convert the file yourself", filepath.Base(path))
 		}
-		tmp, terr := os.CreateTemp("", "ithaca-audio-*.mp3")
+		tmp, terr := os.CreateTemp("", "ekko-cli-audio-*.mp3")
 		if terr != nil {
 			return "", "", terr
 		}
@@ -131,7 +131,7 @@ var MarkitdownCmd = func() []string {
 var ErrNoMarkitdown = fmt.Errorf("markitdown is not installed (pipx install 'markitdown[all]==%s', or install uv)", MarkitdownVersion)
 
 // MarkdownCopy converts a document (PDF, Office, HTML, EPUB …) to Markdown
-// with markitdown, the way Hermes Studio does for attachments, and returns
+// with markitdown, the way Ekko Studio does for attachments, and returns
 // the copy's path inside dir. The same file gives the same copy, so a second
 // attach is free.
 func MarkdownCopy(ctx context.Context, path, dir string) (string, error) {

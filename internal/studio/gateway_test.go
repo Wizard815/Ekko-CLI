@@ -11,7 +11,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/Wizard815/hermes-studio/packages/studio-cli/internal/mcp"
+	"github.com/Wizard815/Ekko-CLI/internal/mcp"
 )
 
 // fakeGateway answers like Studio's /api/studio/mcp-gateway routes.

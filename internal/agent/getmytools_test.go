@@ -11,10 +11,10 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/Wizard815/hermes-studio/packages/studio-cli/internal/config"
-	"github.com/Wizard815/hermes-studio/packages/studio-cli/internal/fakes"
-	"github.com/Wizard815/hermes-studio/packages/studio-cli/internal/getmytools"
-	"github.com/Wizard815/hermes-studio/packages/studio-cli/internal/llm"
+	"github.com/Wizard815/Ekko-CLI/internal/config"
+	"github.com/Wizard815/Ekko-CLI/internal/fakes"
+	"github.com/Wizard815/Ekko-CLI/internal/getmytools"
+	"github.com/Wizard815/Ekko-CLI/internal/llm"
 )
 
 func toolNames(req map[string]any) []string {

@@ -3,7 +3,7 @@ package agent
 import (
 	"strings"
 
-	"github.com/Wizard815/hermes-studio/packages/studio-cli/internal/llm"
+	"github.com/Wizard815/Ekko-CLI/internal/llm"
 )
 
 // The inbox holds what arrives while the model is busy or the chat is idle:

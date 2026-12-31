@@ -13,9 +13,9 @@ import (
 	"testing"
 	"time"
 
-	"github.com/Wizard815/hermes-studio/packages/studio-cli/internal/fakes"
-	"github.com/Wizard815/hermes-studio/packages/studio-cli/internal/llm"
-	"github.com/Wizard815/hermes-studio/packages/studio-cli/internal/tools"
+	"github.com/Wizard815/Ekko-CLI/internal/fakes"
+	"github.com/Wizard815/Ekko-CLI/internal/llm"
+	"github.com/Wizard815/Ekko-CLI/internal/tools"
 )
 
 // world is a web page with a planted instruction, and a classifier that spots it.
@@ -196,7 +196,7 @@ func TestAgent_CommandAuditorTurnsDoubtIntoAQuestion(t *testing.T) {
 	}
 }
 
-// fakeStudio is the part of Hermes Studio the link uses.
+// fakeStudio is the part of Ekko Studio the link uses.
 func fakeStudio(t *testing.T, seen *[]string) *httptest.Server {
 	t.Helper()
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -278,7 +278,7 @@ func TestAgent_StudioLinkLooksFreelyButAsksBeforeItRunsAChat(t *testing.T) {
 	if res[0] != "Fans are at 40%." || !strings.Contains(res[1], "c9") {
 		t.Fatalf("answers: %q", res)
 	}
-	if last := seen[len(seen)-2]; !strings.Contains(last, `"from":"client:ithaca@`) {
+	if last := seen[len(seen)-2]; !strings.Contains(last, `"from":"client:ekko-cli@`) {
 		t.Fatalf("Studio should see an outside sender: %s", last)
 	}
 	for _, s := range seen {
@@ -330,7 +330,7 @@ func TestAgent_StudioProjectsAreFreeToListButTellingACoordinatorAsks(t *testing.
 	if res := toolResults(b.Messages); !strings.Contains(res[1], "Left for the coordinator of Homelab") {
 		t.Fatalf("tell: %q", res[1])
 	}
-	if last := seen[len(seen)-1]; !strings.Contains(last, "/api/studio/projects/Homelab/message") || !strings.Contains(last, "the fan test passed") || !strings.Contains(last, "Ithaca (") {
+	if last := seen[len(seen)-1]; !strings.Contains(last, "/api/studio/projects/Homelab/message") || !strings.Contains(last, "the fan test passed") || !strings.Contains(last, "ekko-cli (") {
 		t.Fatalf("sent: %s", last)
 	}
 }

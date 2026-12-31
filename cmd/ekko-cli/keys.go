@@ -9,28 +9,28 @@ import (
 
 	"golang.org/x/term"
 
-	"github.com/Wizard815/hermes-studio/packages/studio-cli/internal/config"
-	"github.com/Wizard815/hermes-studio/packages/studio-cli/internal/vault"
+	"github.com/Wizard815/Ekko-CLI/internal/config"
+	"github.com/Wizard815/Ekko-CLI/internal/vault"
 )
 
-const keyUsage = `ithaca key: the keys your agents may use (docs/agent-keys.md)
+const keyUsage = `ekko-cli key: the keys your agents may use (docs/agent-keys.md)
 
-  ithaca key add HA_TOKEN [--note "Home Assistant, desktop"] [--allow ask|always|never]
-                       type or paste the value (hidden), or pipe it in: … | ithaca key add HA_TOKEN
-  ithaca key list      names, rules and when each was last used; never values
-  ithaca key allow HA_TOKEN ask|always|never
+  ekko-cli key add HA_TOKEN [--note "Home Assistant, desktop"] [--allow ask|always|never]
+                       type or paste the value (hidden), or pipe it in: … | ekko-cli key add HA_TOKEN
+  ekko-cli key list      names, rules and when each was last used; never values
+  ekko-cli key allow HA_TOKEN ask|always|never
                        ask: Yes once per chat (default) · always: no question · never: kept, not used
-  ithaca key note HA_TOKEN "text"
-  ithaca key rm HA_TOKEN
+  ekko-cli key note HA_TOKEN "text"
+  ekko-cli key rm HA_TOKEN
 
 A chat uses a key as $HA_TOKEN in one bash command; what the command prints is masked.
 There is no command that prints a value.`
 
-// keyCmd is `ithaca key …`. It refuses to run inside a chat's own bash:
+// keyCmd is `ekko-cli key …`. It refuses to run inside a chat's own bash:
 // the model must not add, unlock or change keys itself.
 func keyCmd(args []string, stdin io.Reader, stdout, stderr io.Writer) int {
 	if os.Getenv("STUDIO_CLI") == "1" || os.Getenv("STUDIO_CLI_ASKED") == "1" {
-		fmt.Fprintln(stderr, "ithaca key: not from inside a chat. The person manages keys in their own terminal; a chat asks with the keys tool.")
+		fmt.Fprintln(stderr, "ekko-cli key: not from inside a chat. The person manages keys in their own terminal; a chat asks with the keys tool.")
 		return 2
 	}
 	if len(args) == 0 || args[0] == "help" || args[0] == "-h" || args[0] == "--help" {
@@ -39,11 +39,11 @@ func keyCmd(args []string, stdin io.Reader, stdout, stderr io.Writer) int {
 	}
 	v, err := vault.Open(config.Home())
 	if err != nil {
-		fmt.Fprintln(stderr, "ithaca key: "+err.Error())
+		fmt.Fprintln(stderr, "ekko-cli key: "+err.Error())
 		return 1
 	}
 	fail := func(err error) int {
-		fmt.Fprintln(stderr, "ithaca key: "+err.Error())
+		fmt.Fprintln(stderr, "ekko-cli key: "+err.Error())
 		return 1
 	}
 	switch args[0] {
@@ -53,7 +53,7 @@ func keyCmd(args []string, stdin io.Reader, stdout, stderr io.Writer) int {
 			return fail(err)
 		}
 		if len(list) == 0 {
-			fmt.Fprintln(stdout, "No keys yet. Add one with: ithaca key add HA_TOKEN")
+			fmt.Fprintln(stdout, "No keys yet. Add one with: ekko-cli key add HA_TOKEN")
 			return 0
 		}
 		for _, e := range list {
@@ -70,7 +70,7 @@ func keyCmd(args []string, stdin io.Reader, stdout, stderr io.Writer) int {
 		return 0
 	case "add", "set":
 		if len(args) < 2 {
-			return fail(fmt.Errorf("name the key: ithaca key add HA_TOKEN"))
+			return fail(fmt.Errorf("name the key: ekko-cli key add HA_TOKEN"))
 		}
 		name, err := vault.CleanName(args[1])
 		if err != nil {
@@ -110,7 +110,7 @@ func keyCmd(args []string, stdin io.Reader, stdout, stderr io.Writer) int {
 		return 0
 	case "allow":
 		if len(args) < 3 {
-			return fail(fmt.Errorf("ithaca key allow NAME ask|always|never"))
+			return fail(fmt.Errorf("ekko-cli key allow NAME ask|always|never"))
 		}
 		name, err := vault.CleanName(args[1])
 		if err != nil {
@@ -124,7 +124,7 @@ func keyCmd(args []string, stdin io.Reader, stdout, stderr io.Writer) int {
 		return 0
 	case "note":
 		if len(args) < 3 {
-			return fail(fmt.Errorf("ithaca key note NAME \"text\""))
+			return fail(fmt.Errorf("ekko-cli key note NAME \"text\""))
 		}
 		name, err := vault.CleanName(args[1])
 		if err != nil {
@@ -137,7 +137,7 @@ func keyCmd(args []string, stdin io.Reader, stdout, stderr io.Writer) int {
 		return 0
 	case "rm", "remove", "delete":
 		if len(args) < 2 {
-			return fail(fmt.Errorf("ithaca key rm NAME"))
+			return fail(fmt.Errorf("ekko-cli key rm NAME"))
 		}
 		name, err := vault.CleanName(args[1])
 		if err != nil {

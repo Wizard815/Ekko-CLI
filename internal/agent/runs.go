@@ -7,9 +7,9 @@ import (
 	"strings"
 	"time"
 
-	"github.com/Wizard815/hermes-studio/packages/studio-cli/internal/llm"
-	"github.com/Wizard815/hermes-studio/packages/studio-cli/internal/runs"
-	"github.com/Wizard815/hermes-studio/packages/studio-cli/internal/tools"
+	"github.com/Wizard815/Ekko-CLI/internal/llm"
+	"github.com/Wizard815/Ekko-CLI/internal/runs"
+	"github.com/Wizard815/Ekko-CLI/internal/tools"
 )
 
 // runsTool reaches the house apps' run gateways (/v1/runs): each app hands

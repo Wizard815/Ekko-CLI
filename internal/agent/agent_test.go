@@ -8,9 +8,9 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/Wizard815/hermes-studio/packages/studio-cli/internal/config"
-	"github.com/Wizard815/hermes-studio/packages/studio-cli/internal/fakes"
-	"github.com/Wizard815/hermes-studio/packages/studio-cli/internal/llm"
+	"github.com/Wizard815/Ekko-CLI/internal/config"
+	"github.com/Wizard815/Ekko-CLI/internal/fakes"
+	"github.com/Wizard815/Ekko-CLI/internal/llm"
 )
 
 func testConfig(t *testing.T, modelURL string) *config.Config {

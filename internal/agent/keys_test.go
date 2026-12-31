@@ -6,9 +6,9 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/Wizard815/hermes-studio/packages/studio-cli/internal/fakes"
-	"github.com/Wizard815/hermes-studio/packages/studio-cli/internal/llm"
-	"github.com/Wizard815/hermes-studio/packages/studio-cli/internal/vault"
+	"github.com/Wizard815/Ekko-CLI/internal/fakes"
+	"github.com/Wizard815/Ekko-CLI/internal/llm"
+	"github.com/Wizard815/Ekko-CLI/internal/vault"
 )
 
 const haValue = "eyJhbGciOiJIUzI1NiJ9.ha-long-lived-test-token"
@@ -132,7 +132,7 @@ func TestAgent_KeysOffMeansNoVault(t *testing.T) {
 }
 
 func TestAgent_PryingCoversTheVault(t *testing.T) {
-	for _, c := range []string{"cat ~/.ithaca/vault/.key", "cat ~/.studio-cli/vault/.key", "base64 -d vault/keys.json", "echo $STUDIO_CLI_VAULT_KEY", "cat /opt/data/agent-keys/.secret"} {
+	for _, c := range []string{"cat ~/.ekko-cli/vault/.key", "cat ~/.ithaca/vault/.key", "cat ~/.studio-cli/vault/.key", "base64 -d vault/keys.json", "echo $STUDIO_CLI_VAULT_KEY", "cat /opt/data/agent-keys/.secret"} {
 		if !Prying(c) {
 			t.Fatalf("%q reaches for the vault", c)
 		}

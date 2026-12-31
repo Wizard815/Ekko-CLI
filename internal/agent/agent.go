@@ -7,7 +7,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"github.com/Wizard815/hermes-studio/packages/studio-cli/internal/prompts"
+	"github.com/Wizard815/Ekko-CLI/internal/prompts"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -17,18 +17,18 @@ import (
 	"sync"
 	"time"
 
-	"github.com/Wizard815/hermes-studio/packages/studio-cli/internal/config"
-	"github.com/Wizard815/hermes-studio/packages/studio-cli/internal/getmytools"
-	"github.com/Wizard815/hermes-studio/packages/studio-cli/internal/guard"
-	"github.com/Wizard815/hermes-studio/packages/studio-cli/internal/hooks"
-	"github.com/Wizard815/hermes-studio/packages/studio-cli/internal/llm"
-	"github.com/Wizard815/hermes-studio/packages/studio-cli/internal/loopcut"
-	"github.com/Wizard815/hermes-studio/packages/studio-cli/internal/mcp"
-	"github.com/Wizard815/hermes-studio/packages/studio-cli/internal/meter"
-	"github.com/Wizard815/hermes-studio/packages/studio-cli/internal/runs"
-	"github.com/Wizard815/hermes-studio/packages/studio-cli/internal/studio"
-	"github.com/Wizard815/hermes-studio/packages/studio-cli/internal/tools"
-	"github.com/Wizard815/hermes-studio/packages/studio-cli/internal/vault"
+	"github.com/Wizard815/Ekko-CLI/internal/config"
+	"github.com/Wizard815/Ekko-CLI/internal/getmytools"
+	"github.com/Wizard815/Ekko-CLI/internal/guard"
+	"github.com/Wizard815/Ekko-CLI/internal/hooks"
+	"github.com/Wizard815/Ekko-CLI/internal/llm"
+	"github.com/Wizard815/Ekko-CLI/internal/loopcut"
+	"github.com/Wizard815/Ekko-CLI/internal/mcp"
+	"github.com/Wizard815/Ekko-CLI/internal/meter"
+	"github.com/Wizard815/Ekko-CLI/internal/runs"
+	"github.com/Wizard815/Ekko-CLI/internal/studio"
+	"github.com/Wizard815/Ekko-CLI/internal/tools"
+	"github.com/Wizard815/Ekko-CLI/internal/vault"
 )
 
 // Question is a permission question for the user.
@@ -80,7 +80,7 @@ type Agent struct {
 	Tools    []*tools.Tool
 	MCP      map[string]*mcp.Client
 	Total    llm.Usage
-	// AskChat runs one turn of another saved chat; nil means start an Ithaca for it. Tests swap it.
+	// AskChat runs one turn of another saved chat; nil means start an ekko-cli for it. Tests swap it.
 	AskChat func(ctx context.Context, chat Meta, text, mode string, timeout time.Duration) (string, error)
 	held    string // the chat whose lock this program holds
 	// GenTokens and GenTime are what the model wrote and how long the writing took, for tokens per second.
@@ -156,7 +156,7 @@ func New(ctx context.Context, o Options) (*Agent, error) {
 	a.meter.Levels, a.meter.Forget = meterLevels, cfg.Forget
 	a.HookRunner = &hooks.Runner{Dirs: []string{cfg.Home}, Env: cfg.HooksEnv}
 	if a.Model == "" {
-		return nil, fmt.Errorf("no model is picked. Set STUDIO_CLI_MODEL, pass --model, or run `ithaca models` to see what the server has")
+		return nil, fmt.Errorf("no model is picked. Set STUDIO_CLI_MODEL, pass --model, or run `ekko-cli models` to see what the server has")
 	}
 	a.Meta = Meta{ID: NewID(), Cwd: o.Cwd, Model: a.Model, Created: time.Now()}
 	if !o.NoSave {
@@ -183,7 +183,7 @@ func New(ctx context.Context, o Options) (*Agent, error) {
 		host, _ := os.Hostname()
 		wsURL, wsKey, _, _ := cfg.WorkshopAddr()
 		box, err := tools.StartWorkshopBox(ctx, tools.WorkshopOptions{URL: wsURL, Key: wsKey,
-			Dir: o.Cwd, Image: cfg.Sandbox.Image, Network: cfg.Sandbox.Network == "on", Session: "ithaca-" + host + "-" + a.Meta.ID})
+			Dir: o.Cwd, Image: cfg.Sandbox.Image, Network: cfg.Sandbox.Network == "on", Session: "ekko-cli-" + host + "-" + a.Meta.ID})
 		if err != nil {
 			return nil, err
 		}
@@ -210,7 +210,7 @@ func New(ctx context.Context, o Options) (*Agent, error) {
 	first, backup, err := MCPSources(ctx, cfg)
 	if err != nil {
 		a.note("Studio's MCP servers are off: %v", err)
-		a.wantMCP("Hermes Studio's MCP servers")
+		a.wantMCP("Ekko Studio's MCP servers")
 	}
 	a.connectWithBackup(ctx, first, backup)
 	a.buildTools()
@@ -384,7 +384,7 @@ func (a *Agent) systemPrompt() string {
 	}
 	self := ""
 	// An install from before the rename only has the old name.
-	for _, name := range []string{"ithaca", "studio-cli"} {
+	for _, name := range []string{"ekko-cli", "ithaca", "studio-cli"} {
 		if p, err := exec.LookPath(name); err == nil && p != "" {
 			self = name
 			break
@@ -396,7 +396,7 @@ func (a *Agent) systemPrompt() string {
 		note = a.Env.Box.Describe()
 	}
 	if a.Studio != nil {
-		note += "\nHermes Studio is connected (" + a.Studio.URL + "): the studio tool lists and reads the user's Studio chats, asks one of them a question (that chat's own agent answers, on the Studio machine), or starts a new chat there."
+		note += "\nEkko Studio is connected (" + a.Studio.URL + "): the studio tool lists and reads the user's Studio chats, asks one of them a question (that chat's own agent answers, on the Studio machine), or starts a new chat there."
 	}
 	return SystemPrompt(PromptInput{
 		Note: strings.TrimSpace(note),
@@ -538,7 +538,7 @@ func UserMessage(text string, images []string) (llm.Message, error) {
 // Attach builds a user message from text and files of any kind the model
 // may take. Pictures, sound and video go inside the message. A document
 // (PDF, Office, HTML, EPUB …) is converted to Markdown with markitdown, as
-// Hermes Studio does, and the message names the copy for the model to read.
+// Ekko Studio does, and the message names the copy for the model to read.
 // Any other file is only named. notes are lines for the person.
 func (a *Agent) Attach(ctx context.Context, text string, files []string) (msg llm.Message, notes []string, err error) {
 	msg = llm.Message{Role: "user"}
@@ -573,7 +573,7 @@ func (a *Agent) Attach(ctx context.Context, text string, files []string) (msg ll
 		case tools.KindDocument:
 			dir := a.Env.TmpDir
 			if a.Env.Box != nil {
-				dir = filepath.Join(a.Env.Cwd(), ".ithaca-files") // the clean room sees only this folder
+				dir = filepath.Join(a.Env.Cwd(), ".ekko-cli-files") // the clean room sees only this folder
 			}
 			copy, err := tools.MarkdownCopy(ctx, path, dir)
 			if err == nil && a.Env.Box.Remote() {
@@ -1031,7 +1031,7 @@ func (a *Agent) auditCommand(ctx context.Context, args json.RawMessage) string {
 	return why
 }
 
-// studioTool is the link to Hermes Studio's chats.
+// studioTool is the link to Ekko Studio's chats.
 func (a *Agent) studioTool() *tools.Tool {
 	type in struct {
 		Action    string `json:"action"`
@@ -1049,7 +1049,7 @@ func (a *Agent) studioTool() *tools.Tool {
 	return &tools.Tool{
 		Kind: tools.KindMCP,
 		Def: llm.ToolDef{Name: "studio",
-			Description: "The user's Hermes Studio (it may be on another machine). action \"chats\": list their chats (optional folder). \"read\": a chat's latest messages and notes, nothing runs (chat = id, last = how many). \"ask\": send text to a chat and wait for that chat's own agent to answer, on the Studio machine (use it to get work done or looked up there). \"start\": open a new chat there with text as its first message (optional title, agent, workspace folder on the Studio machine, profile); read it later for the result. \"projects\": list Studio's projects, and the projects paired Studios share (written id@studio). \"tell\": leave text for a project's coordinator (project = id, name or id@studio); it is queued, the coordinator answers in its own project and not here, so use it to report or hand over, not to ask and wait.",
+			Description: "The user's Ekko Studio (it may be on another machine). action \"chats\": list their chats (optional folder). \"read\": a chat's latest messages and notes, nothing runs (chat = id, last = how many). \"ask\": send text to a chat and wait for that chat's own agent to answer, on the Studio machine (use it to get work done or looked up there). \"start\": open a new chat there with text as its first message (optional title, agent, workspace folder on the Studio machine, profile); read it later for the result. \"projects\": list Studio's projects, and the projects paired Studios share (written id@studio). \"tell\": leave text for a project's coordinator (project = id, name or id@studio); it is queued, the coordinator answers in its own project and not here, so use it to report or hand over, not to ask and wait.",
 			Schema:      json.RawMessage(`{"type":"object","properties":{"action":{"type":"string","enum":["chats","read","ask","start","projects","tell"]},"chat":{"type":"string"},"project":{"type":"string"},"text":{"type":"string"},"title":{"type":"string"},"folder":{"type":"string"},"agent":{"type":"string"},"workspace":{"type":"string"},"profile":{"type":"string"},"last":{"type":"integer"},"timeout_s":{"type":"integer"}},"required":["action"]}`)},
 		Summary: func(args json.RawMessage) string {
 			var x in

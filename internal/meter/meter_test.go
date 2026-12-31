@@ -5,7 +5,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/Wizard815/hermes-studio/packages/studio-cli/internal/llm"
+	"github.com/Wizard815/Ekko-CLI/internal/llm"
 )
 
 func at(pct int) Stats { return Stats{ContextUsed: pct * 1000, ContextMax: 100000} }

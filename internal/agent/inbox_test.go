@@ -6,8 +6,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/Wizard815/hermes-studio/packages/studio-cli/internal/fakes"
-	"github.com/Wizard815/hermes-studio/packages/studio-cli/internal/llm"
+	"github.com/Wizard815/Ekko-CLI/internal/fakes"
+	"github.com/Wizard815/Ekko-CLI/internal/llm"
 )
 
 func lastUser(a *Agent) string {

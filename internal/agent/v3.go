@@ -10,15 +10,15 @@ import (
 	"strings"
 	"time"
 
-	"github.com/Wizard815/hermes-studio/packages/studio-cli/internal/compactor"
-	"github.com/Wizard815/hermes-studio/packages/studio-cli/internal/config"
-	"github.com/Wizard815/hermes-studio/packages/studio-cli/internal/hooks"
-	"github.com/Wizard815/hermes-studio/packages/studio-cli/internal/llm"
-	"github.com/Wizard815/hermes-studio/packages/studio-cli/internal/loopcut"
-	"github.com/Wizard815/hermes-studio/packages/studio-cli/internal/mcp"
-	"github.com/Wizard815/hermes-studio/packages/studio-cli/internal/meter"
-	"github.com/Wizard815/hermes-studio/packages/studio-cli/internal/studio"
-	"github.com/Wizard815/hermes-studio/packages/studio-cli/internal/tools"
+	"github.com/Wizard815/Ekko-CLI/internal/compactor"
+	"github.com/Wizard815/Ekko-CLI/internal/config"
+	"github.com/Wizard815/Ekko-CLI/internal/hooks"
+	"github.com/Wizard815/Ekko-CLI/internal/llm"
+	"github.com/Wizard815/Ekko-CLI/internal/loopcut"
+	"github.com/Wizard815/Ekko-CLI/internal/mcp"
+	"github.com/Wizard815/Ekko-CLI/internal/meter"
+	"github.com/Wizard815/Ekko-CLI/internal/studio"
+	"github.com/Wizard815/Ekko-CLI/internal/tools"
 )
 
 // errLoop is why a reply's stream was cut: it was repeating itself.

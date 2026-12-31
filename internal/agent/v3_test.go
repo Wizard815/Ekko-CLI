@@ -11,10 +11,10 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/Wizard815/hermes-studio/packages/studio-cli/internal/compactor"
-	"github.com/Wizard815/hermes-studio/packages/studio-cli/internal/config"
-	"github.com/Wizard815/hermes-studio/packages/studio-cli/internal/fakes"
-	"github.com/Wizard815/hermes-studio/packages/studio-cli/internal/llm"
+	"github.com/Wizard815/Ekko-CLI/internal/compactor"
+	"github.com/Wizard815/Ekko-CLI/internal/config"
+	"github.com/Wizard815/Ekko-CLI/internal/fakes"
+	"github.com/Wizard815/Ekko-CLI/internal/llm"
 )
 
 func say(text string) llm.Message { return llm.Message{Role: "user", Content: text} }
@@ -336,12 +336,12 @@ func TestAgent_StudioGatewayIsBackupOrFirstAsPicked(t *testing.T) {
 	if d.MCP["radio"] == nil {
 		t.Fatal("with Studio down the own server must still be used")
 	}
-	if sp := d.systemPrompt(); !strings.Contains(sp, "not reachable right now") || !strings.Contains(sp, "Hermes Studio's MCP servers") || !strings.Contains(sp, "Do not look for another way in") {
+	if sp := d.systemPrompt(); !strings.Contains(sp, "not reachable right now") || !strings.Contains(sp, "Ekko Studio's MCP servers") || !strings.Contains(sp, "Do not look for another way in") {
 		t.Fatal("the model must be told that Studio's servers are down, and not to hunt for another way")
 	}
 	cfg4.MCP["gone"] = config.MCPServer{Command: "/nonexistent/mcp-server"}
 	d2, _ := newAgent(t, cfg4, Hooks{})
-	if down := d2.mcpDown(); len(down) != 2 || down[0] != "Hermes Studio's MCP servers" || down[1] != "gone" {
+	if down := d2.mcpDown(); len(down) != 2 || down[0] != "Ekko Studio's MCP servers" || down[1] != "gone" {
 		t.Fatalf("down list: %v", down)
 	}
 

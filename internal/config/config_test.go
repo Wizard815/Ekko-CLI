@@ -23,7 +23,7 @@ func TestConfig_NothingSetSaysHowToStart(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, _, _, err := c.Active(); err == nil || !strings.Contains(err.Error(), "ithaca setup") {
+	if _, _, _, err := c.Active(); err == nil || !strings.Contains(err.Error(), "ekko-cli setup") {
 		t.Fatalf("got %v", err)
 	}
 	if c.Mode != "ask" || c.Tools != "standard" {
@@ -188,7 +188,7 @@ func TestConfig_OldHomeMovesOnce(t *testing.T) {
 	if err := os.WriteFile(filepath.Join(old, "keys.env"), []byte("A=b\n"), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	want := filepath.Join(home, ".ithaca")
+	want := filepath.Join(home, ".ekko-cli")
 	for range 2 {
 		if got := Home(); got != want {
 			t.Fatalf("Home() = %s, want %s", got, want)
@@ -201,16 +201,48 @@ func TestConfig_OldHomeMovesOnce(t *testing.T) {
 	}
 }
 
+// A machine from the Ithaca days: ~/.ithaca holds everything and ~/.studio-cli
+// is a link to it. All three paths must reach the same files afterwards.
+func TestConfig_IthacaHomeMovesWithItsLink(t *testing.T) {
+	home := t.TempDir()
+	t.Setenv("HOME", home)
+	t.Setenv("STUDIO_CLI_HOME", "")
+	ithaca, first := filepath.Join(home, ".ithaca"), filepath.Join(home, ".studio-cli")
+	if err := os.MkdirAll(filepath.Join(ithaca, "sessions"), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Symlink(ithaca, first); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(ithaca, "sessions", "a.json"), []byte("chat"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	want := filepath.Join(home, ".ekko-cli")
+	for range 2 {
+		if got := Home(); got != want {
+			t.Fatalf("Home() = %s, want %s", got, want)
+		}
+	}
+	if fi, err := os.Lstat(want); err != nil || !fi.IsDir() {
+		t.Fatalf("%s must be the real folder: %v", want, err)
+	}
+	for _, dir := range []string{want, ithaca, first} {
+		if b, err := os.ReadFile(filepath.Join(dir, "sessions", "a.json")); err != nil || string(b) != "chat" {
+			t.Fatalf("%s: %q %v", dir, b, err)
+		}
+	}
+}
+
 func TestConfig_NewHomeWins(t *testing.T) {
 	home := t.TempDir()
 	t.Setenv("HOME", home)
 	t.Setenv("STUDIO_CLI_HOME", "")
-	for _, d := range []string{".studio-cli", ".ithaca"} {
+	for _, d := range []string{".studio-cli", ".ekko-cli"} {
 		if err := os.MkdirAll(filepath.Join(home, d), 0o700); err != nil {
 			t.Fatal(err)
 		}
 	}
-	if got := Home(); got != filepath.Join(home, ".ithaca") {
+	if got := Home(); got != filepath.Join(home, ".ekko-cli") {
 		t.Fatal(got)
 	}
 	if fi, err := os.Lstat(filepath.Join(home, ".studio-cli")); err != nil || !fi.IsDir() {

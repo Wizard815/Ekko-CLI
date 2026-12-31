@@ -1,4 +1,4 @@
-// Package studio is the link to a Hermes Studio on this or another machine,
+// Package studio is the link to an Ekko Studio on this or another machine,
 // over Studio's own HTTP API: see your chats, read them, ask one, start one.
 package studio
 
@@ -25,10 +25,10 @@ type Client struct {
 
 var plain = regexp.MustCompile(`[^A-Za-z0-9 ._@-]`)
 
-// New makes a client; the name defaults to ithaca@<host>.
+// New makes a client; the name defaults to ekko-cli@<host>.
 func New(url, token string) *Client {
 	host, _ := os.Hostname()
-	return &Client{URL: strings.TrimRight(url, "/"), Token: token, Name: plain.ReplaceAllString("ithaca@"+host, "")}
+	return &Client{URL: strings.TrimRight(url, "/"), Token: token, Name: plain.ReplaceAllString("ekko-cli@"+host, "")}
 }
 
 func (c *Client) do(ctx context.Context, method, path string, body any, timeout time.Duration) (map[string]any, error) {

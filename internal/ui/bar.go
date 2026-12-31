@@ -13,8 +13,8 @@ import (
 
 	"golang.org/x/term"
 
-	"github.com/Wizard815/hermes-studio/packages/studio-cli/internal/agent"
-	"github.com/Wizard815/hermes-studio/packages/studio-cli/internal/config"
+	"github.com/Wizard815/Ekko-CLI/internal/agent"
+	"github.com/Wizard815/Ekko-CLI/internal/config"
 )
 
 // The bar is the text bar pinned to the bottom of the terminal: a rule, the
@@ -668,7 +668,7 @@ var commands = []command{
 	{"new", "start a new chat", false},
 	{"clear", "start a new chat", false},
 	{"settings", "a menu: model servers, default model, MCP servers and keys, skills, theme", false},
-	{"assistant", "Hermes Studio's overall coordinator: status, or words it passes to the project that fits", true},
+	{"assistant", "Ekko Studio's overall coordinator: status, or words it passes to the project that fits", true},
 	{"model", "show or change the model", true},
 	{"models", "list the server's models", false},
 	{"mode", "what needs your Yes: ask, edits, lite, full, plan", true},

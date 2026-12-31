@@ -6,7 +6,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"github.com/Wizard815/hermes-studio/packages/studio-cli/internal/meter"
+	"github.com/Wizard815/Ekko-CLI/internal/meter"
 	"io"
 	"os"
 	"os/exec"
@@ -22,11 +22,11 @@ import (
 
 	"golang.org/x/term"
 
-	"github.com/Wizard815/hermes-studio/packages/studio-cli/internal/agent"
-	"github.com/Wizard815/hermes-studio/packages/studio-cli/internal/config"
-	"github.com/Wizard815/hermes-studio/packages/studio-cli/internal/getmytools"
-	"github.com/Wizard815/hermes-studio/packages/studio-cli/internal/llm"
-	"github.com/Wizard815/hermes-studio/packages/studio-cli/internal/tools"
+	"github.com/Wizard815/Ekko-CLI/internal/agent"
+	"github.com/Wizard815/Ekko-CLI/internal/config"
+	"github.com/Wizard815/Ekko-CLI/internal/getmytools"
+	"github.com/Wizard815/Ekko-CLI/internal/llm"
+	"github.com/Wizard815/Ekko-CLI/internal/tools"
 )
 
 // Version is set by main.
@@ -612,7 +612,7 @@ func (r *REPL) readLine(prompt string) (string, error) {
 // Banner prints the opening lines.
 func (r *REPL) Banner() {
 	a := r.A
-	fmt.Fprintf(r.Out, "%s %s  %s\n", r.bold("Ithaca"), Version, r.dim("bash-first agent for the house"))
+	fmt.Fprintf(r.Out, "%s %s  %s\n", r.bold("ekko-cli"), Version, r.dim("bash-first agent for the house"))
 	servers := make([]string, 0, len(a.MCP))
 	for n := range a.MCP {
 		servers = append(servers, n)
@@ -1002,7 +1002,7 @@ const helpText = `Commands
   /help               this list
   /new, /clear        start a new chat
   /settings           a menu: model servers and keys, default model, MCP servers, skills, theme
-  /assistant [words]  Hermes Studio's overall coordinator: status, or words it passes to the project that fits
+  /assistant [words]  Ekko Studio's overall coordinator: status, or words it passes to the project that fits
   !command            run it yourself (the model sees the output)   ! alone  your own shell until you type exit
   /model [name]       show or change the model   /models  list the server's models
   /mode [ask|edits|lite|full|plan]   what needs your Yes
@@ -1020,7 +1020,7 @@ const helpText = `Commands
   /pull               Workshop clean room: list the files changed there and bring them into this folder
   /markdown [on|off]  show replies styled (headings, bold, code, tables) or as written
   /theme [name]       colours: list the 12 themes, or pick one (forest, castle, light, dark …)
-  /coordinator [on|off]   may chats on this PC read and ask each other (the chats tool, ithaca coordinator)
+  /coordinator [on|off]   may chats on this PC read and ask each other (the chats tool, ekko-cli coordinator)
   /cd path            change the working folder
   /init               have the model write AGENTS.md for this folder
   /exit               leave
@@ -1031,7 +1031,7 @@ Also
   /  @                the menu under the text bar: commands and their options, files. Up/Down pick, Tab fills in, Enter runs
   Ctrl-T              thinking shown: off, lite, full       Shift+Tab   mode: plan, ask, edits, lite
   while it works      type and press Enter: the model gets it at its next step
-  /<name> [words]     your own commands: Markdown files in .studio/commands or ~/.ithaca/commands`
+  /<name> [words]     your own commands: Markdown files in .studio/commands or ~/.ekko-cli/commands`
 
 // command handles a slash command. It returns text to send to the model (or ""), and whether to quit.
 func (r *REPL) command(line string) (string, bool) {
@@ -1045,9 +1045,9 @@ func (r *REPL) command(line string) (string, bool) {
 	case "help", "?":
 		say("%s", helpText)
 	case "assistant", "assisstant", "asst":
-		// Hermes Studio's overall coordinator (All projects): it sorts your words to the project that fits.
+		// Ekko Studio's overall coordinator (All projects): it sorts your words to the project that fits.
 		if a.Studio == nil {
-			say("%s", r.red("/assistant talks to Hermes Studio, and no Studio is linked. Set STUDIO_URL and STUDIO_TOKEN, then start Ithaca again."))
+			say("%s", r.red("/assistant talks to Ekko Studio, and no Studio is linked. Set STUDIO_URL and STUDIO_TOKEN, then start ekko-cli again."))
 			break
 		}
 		if rest == "" {
@@ -1065,7 +1065,7 @@ func (r *REPL) command(line string) (string, bool) {
 			say("  %s", l)
 		}
 	case "settings", "setup", "config":
-		say("The settings menu needs the text bar, which is off here. Run `ithaca setup` in a shell, or edit %s.", a.Cfg.Path)
+		say("The settings menu needs the text bar, which is off here. Run `ekko-cli setup` in a shell, or edit %s.", a.Cfg.Path)
 	case "new", "clear":
 		a.Reset()
 		say("%s", r.dim("New chat."))
@@ -1160,7 +1160,7 @@ func (r *REPL) command(line string) (string, bool) {
 		}
 		if len(via) > 0 {
 			sort.Strings(via)
-			say("Through Hermes Studio's gateway: %s", strings.Join(via, ", "))
+			say("Through Ekko Studio's gateway: %s", strings.Join(via, ", "))
 		}
 	case "skills":
 		skills := agent.FindSkills(a.Cfg.Home, a.Env.Cwd())
@@ -1259,7 +1259,7 @@ func (r *REPL) command(line string) (string, bool) {
 	case "coordinator":
 		switch rest {
 		case "":
-			say("Chats on this PC reaching each other (the chats tool, ithaca coordinator): %s. /coordinator on or off.", map[bool]string{true: "on", false: "off"}[a.Cfg.CoordinatorOn()])
+			say("Chats on this PC reaching each other (the chats tool, ekko-cli coordinator): %s. /coordinator on or off.", map[bool]string{true: "on", false: "off"}[a.Cfg.CoordinatorOn()])
 		case "on", "off":
 			on := rest == "on"
 			a.Cfg.Coordinator = &on

@@ -12,8 +12,8 @@ import (
 	"strings"
 	"time"
 
-	"github.com/Wizard815/hermes-studio/packages/studio-cli/internal/getmytools"
-	"github.com/Wizard815/hermes-studio/packages/studio-cli/internal/llm"
+	"github.com/Wizard815/Ekko-CLI/internal/getmytools"
+	"github.com/Wizard815/Ekko-CLI/internal/llm"
 )
 
 // Example asks (Tool2Vec): a model writes a few asks per house tool once,

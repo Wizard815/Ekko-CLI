@@ -9,13 +9,13 @@ import (
 	"testing"
 	"time"
 
-	"github.com/Wizard815/hermes-studio/packages/studio-cli/internal/llm"
+	"github.com/Wizard815/Ekko-CLI/internal/llm"
 )
 
 // raceOn is set by race_test.go when the race detector is on.
 var raceOn bool
 
-// chat builds messages in Ithaca's real shapes.
+// chat builds messages in ekko-cli's real shapes.
 type chat struct {
 	msgs []llm.Message
 	n    int

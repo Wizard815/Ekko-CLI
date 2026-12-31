@@ -3,18 +3,18 @@ package ui
 import (
 	"context"
 	"fmt"
-	"github.com/Wizard815/hermes-studio/packages/studio-cli/internal/prompts"
-	"github.com/Wizard815/hermes-studio/packages/studio-cli/internal/workshop"
+	"github.com/Wizard815/Ekko-CLI/internal/prompts"
+	"github.com/Wizard815/Ekko-CLI/internal/workshop"
 	"os"
 	"path/filepath"
 	"sort"
 	"strings"
 	"time"
 
-	"github.com/Wizard815/hermes-studio/packages/studio-cli/internal/agent"
-	"github.com/Wizard815/hermes-studio/packages/studio-cli/internal/config"
-	"github.com/Wizard815/hermes-studio/packages/studio-cli/internal/mcp"
-	"github.com/Wizard815/hermes-studio/packages/studio-cli/internal/skills"
+	"github.com/Wizard815/Ekko-CLI/internal/agent"
+	"github.com/Wizard815/Ekko-CLI/internal/config"
+	"github.com/Wizard815/Ekko-CLI/internal/mcp"
+	"github.com/Wizard815/Ekko-CLI/internal/skills"
 )
 
 // The panel is /settings: pages of rows in the text bar's menu. Up and Down
@@ -385,7 +385,7 @@ func (p *panel) build() {
 		}
 		for n, from := range a.MCPFrom {
 			if _, own := cfg.MCP[n]; !own && from == "Studio" {
-				add("● "+n, "through Hermes Studio's gateway · change it in Studio", nil)
+				add("● "+n, "through Ekko Studio's gateway · change it in Studio", nil)
 			}
 		}
 		p.rows = append(p.rows, prow{text: "+ Add an MCP server", hint: "a web address, or a command that starts one", fixed: true, act: p.addMCP})

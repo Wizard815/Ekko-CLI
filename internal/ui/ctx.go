@@ -12,7 +12,7 @@ import (
 )
 
 // savedContext is /ctx: Argos keeps a chat's prompt cache under a name
-// (the same saves Hermes Studio's /ctx makes).
+// (the same saves Ekko Studio's /ctx makes).
 func (r *REPL) savedContext(rest string) {
 	a := r.A
 	say := func(format string, args ...any) { fmt.Fprintf(r.Out, format+"\n", args...) }

@@ -8,7 +8,7 @@ import (
 	"strings"
 	"sync"
 
-	"github.com/Wizard815/hermes-studio/packages/studio-cli/internal/tools"
+	"github.com/Wizard815/Ekko-CLI/internal/tools"
 )
 
 // Modes.
@@ -142,8 +142,8 @@ var pry = []*regexp.Regexp{
 	regexp.MustCompile(`\bid_(rsa|dsa|ecdsa|ed25519)\b`),
 	regexp.MustCompile(`[\w*?\]]\.(pem|key|p12|pfx|kdbx)(\s|$|['"|;&)])`),
 	regexp.MustCompile(`(^|[\s/'"=<])\.env(\.[\w-]+)*(\s|$|['"|;&)])`),
-	regexp.MustCompile(`\.(ithaca|studio-cli)/keys\.env|(^|[\s/'"=<])keys\.env(\s|$|['"|;&)])`),
-	regexp.MustCompile(`\.(ithaca|studio-cli)/vault|vault/(keys\.json|\.key)|STUDIO_CLI_VAULT_KEY|agent-keys/(keys\.json|\.secret)`),
+	regexp.MustCompile(`\.(ekko-cli|ithaca|studio-cli)/keys\.env|(^|[\s/'"=<])keys\.env(\s|$|['"|;&)])`),
+	regexp.MustCompile(`\.(ekko-cli|ithaca|studio-cli)/vault|vault/(keys\.json|\.key)|STUDIO_CLI_VAULT_KEY|agent-keys/(keys\.json|\.secret)`),
 	regexp.MustCompile(`/etc/shadow|/run/secrets/|/var/run/secrets/|\.(bash|zsh)_history`),
 }
 
@@ -182,8 +182,9 @@ var lookOnlySub = map[string][]string{
 	"systemctl":  {"status", "list-units", "is-active", "is-enabled", "cat"},
 	"journalctl": {""},
 	"kubectl":    {"get", "describe", "logs"},
-	"ithaca":     {"mcp list", "mcp tools", "version", "doctor"},
-	"studio-cli": {"mcp list", "mcp tools", "version", "doctor"}, // the old name, still installed beside it
+	"ekko-cli":   {"mcp list", "mcp tools", "version", "doctor"},
+	"ithaca":     {"mcp list", "mcp tools", "version", "doctor"}, // the old names, still installed beside it
+	"studio-cli": {"mcp list", "mcp tools", "version", "doctor"},
 	"sed":        {"-n"},
 	"find":       {""},
 	"ip":         {"a", "addr", "address", "route", "link show", "-br a", "-br addr", "-4 a", "neigh"},
@@ -349,7 +350,7 @@ func bashRule(command string) string {
 	}
 	// Programs with sub-commands are remembered with theirs: "git commit *", not "git *".
 	switch filepath.Base(f[0]) {
-	case "git", "docker", "npm", "npx", "go", "cargo", "pnpm", "yarn", "kubectl", "systemctl", "gh", "make", "python", "python3", "node", "uv", "pip", "ithaca", "studio-cli":
+	case "git", "docker", "npm", "npx", "go", "cargo", "pnpm", "yarn", "kubectl", "systemctl", "gh", "make", "python", "python3", "node", "uv", "pip", "ekko-cli", "ithaca", "studio-cli":
 		if len(f) > 1 && !strings.HasPrefix(f[1], "-") {
 			return "bash:" + f[0] + " " + f[1] + " *"
 		}
