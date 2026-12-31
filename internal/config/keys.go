@@ -31,10 +31,14 @@ func IsEnvName(s string) bool { return envName.MatchString(s) }
 func loadKeys(home string) {
 	keysMu.Lock()
 	defer keysMu.Unlock()
-	keys = map[string]string{}
+	keys = readKeys(home)
+}
+
+func readKeys(home string) map[string]string {
+	keys := map[string]string{}
 	raw, err := os.ReadFile(filepath.Join(home, keysFile))
 	if err != nil {
-		return
+		return keys
 	}
 	for _, line := range strings.Split(string(raw), "\n") {
 		name, value, ok := strings.Cut(strings.TrimSpace(line), "=")
@@ -42,6 +46,7 @@ func loadKeys(home string) {
 			keys[name] = value
 		}
 	}
+	return keys
 }
 
 // Getenv reads a secret by name: the environment first, then the saved keys.
@@ -71,6 +76,10 @@ func (c *Config) KeyFor(what, typed string) (string, error) {
 	name := "STUDIO_CLI_KEY_" + strings.Trim(regexp.MustCompile(`[^A-Z0-9]+`).ReplaceAllString(strings.ToUpper(what), "_"), "_")
 	keysMu.Lock()
 	defer keysMu.Unlock()
+	// Another chat may have saved a key since this one started: the file is read again.
+	for n, v := range readKeys(c.Home) {
+		keys[n] = v
+	}
 	keys[name] = typed
 	names := make([]string, 0, len(keys))
 	for n := range keys {

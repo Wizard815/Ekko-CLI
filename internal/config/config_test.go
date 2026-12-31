@@ -288,3 +288,20 @@ func TestConfig_SaveWritesNoFlagsAndDropsNothing(t *testing.T) {
 		t.Fatalf("not saved: %+v %+v", c.TrustedMCP, c.Providers)
 	}
 }
+
+// Two chats are open; each saves a key in its own /settings.
+func TestConfig_KeysFromAnotherChatAreKept(t *testing.T) {
+	home := clean(t)
+	c, err := Load() // this chat read keys.env when it was empty
+	if err != nil {
+		t.Fatal(err)
+	}
+	os.WriteFile(filepath.Join(home, "keys.env"), []byte("STUDIO_CLI_KEY_OTHER=theirs\n"), 0o600)
+	if _, err := c.KeyFor("mine", "secret-key"); err != nil {
+		t.Fatal(err)
+	}
+	raw, _ := os.ReadFile(filepath.Join(home, "keys.env"))
+	if !strings.Contains(string(raw), "STUDIO_CLI_KEY_OTHER=theirs") || !strings.Contains(string(raw), "STUDIO_CLI_KEY_MINE=secret-key") {
+		t.Fatalf("keys.env lost a key:\n%s", raw)
+	}
+}
