@@ -201,6 +201,13 @@ func EditFile(env *Env) *Tool {
 				return Errorf("old_string and new_string are the same")
 			}
 			text := string(raw)
+			if crlf := strings.Count(text, "\r\n"); crlf > 0 && crlf == strings.Count(text, "\n") {
+				// Models write \n. In a file that is all \r\n, that would not match, or leave it mixed.
+				win := func(s string) string {
+					return strings.ReplaceAll(strings.ReplaceAll(s, "\r\n", "\n"), "\n", "\r\n")
+				}
+				a.OldString, a.NewString = win(a.OldString), win(a.NewString)
+			}
 			n := strings.Count(text, a.OldString)
 			if n == 0 {
 				hint := ""

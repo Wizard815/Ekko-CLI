@@ -120,3 +120,25 @@ func TestTools_FileToolsRefusePipesAndDevices(t *testing.T) {
 		}
 	}
 }
+
+func TestTools_EditKeepsWindowsLineEndings(t *testing.T) {
+	dir := t.TempDir()
+	env := NewEnv(dir, "", 5)
+	f := filepath.Join(dir, "win.txt")
+	os.WriteFile(f, []byte("one\r\ntwo\r\nthree\r\n"), 0o644)
+	if r := run(t, EditFile(env), map[string]any{"path": "win.txt", "old_string": "two", "new_string": "2a\n2b"}); r.IsError {
+		t.Fatal(r.Text)
+	}
+	if r := run(t, EditFile(env), map[string]any{"path": "win.txt", "old_string": "one\n2a\n", "new_string": "1\n"}); r.IsError {
+		t.Errorf("lines copied from read_file don't match: %s", r.Text)
+	}
+	if got, _ := os.ReadFile(f); string(got) != "1\r\n2b\r\nthree\r\n" {
+		t.Fatalf("got %q", got)
+	}
+	// A file with both kinds is left as it is.
+	os.WriteFile(f, []byte("a\r\nb\nc"), 0o644)
+	run(t, EditFile(env), map[string]any{"path": "win.txt", "old_string": "c", "new_string": "c\nd"})
+	if got, _ := os.ReadFile(f); string(got) != "a\r\nb\nc\nd" {
+		t.Fatalf("mixed file: %q", got)
+	}
+}
