@@ -1,7 +1,10 @@
 package tools
 
 import (
+	"context"
+	"fmt"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -87,5 +90,33 @@ func TestTools_BoxRefusesADanglingLinkThatLeadsOut(t *testing.T) {
 	}
 	if r := run(t, WriteFile(env), map[string]any{"path": "sub/new.txt", "content": "x"}); r.IsError {
 		t.Errorf("a plain new file: %s", r.Text)
+	}
+}
+
+func TestTools_FileToolsRefusePipesAndDevices(t *testing.T) {
+	dir := t.TempDir()
+	if err := exec.Command("mkfifo", filepath.Join(dir, "pipe"), filepath.Join(dir, "pipe.png"), filepath.Join(dir, "pipe.mp3")).Run(); err != nil {
+		t.Skip("no mkfifo here")
+	}
+	env := NewEnv(dir, t.TempDir(), 5)
+	done := make(chan string, 4)
+	go func() { done <- run(t, ReadFile(env), map[string]any{"path": "pipe"}).Text }()
+	go func() {
+		done <- run(t, EditFile(env), map[string]any{"path": "pipe", "old_string": "a", "new_string": "b"}).Text
+	}()
+	go func() { done <- run(t, ViewImage(env, nil), map[string]any{"path": "pipe.png"}).Text }()
+	go func() {
+		_, _, err := LoadAudio(context.Background(), filepath.Join(dir, "pipe.mp3"))
+		done <- fmt.Sprint(err)
+	}()
+	for i := 0; i < 4; i++ {
+		select {
+		case s := <-done:
+			if !strings.Contains(s, "not a plain file") {
+				t.Errorf("got %q", s)
+			}
+		case <-time.After(2 * time.Second):
+			t.Fatal("a file tool waits on a pipe for ever")
+		}
 	}
 }

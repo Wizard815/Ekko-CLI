@@ -38,6 +38,9 @@ func LoadImage(path string) (string, error) {
 	if err != nil {
 		return "", fmt.Errorf("can't read %s: %v", path, err)
 	}
+	if !st.Mode().IsRegular() {
+		return "", fmt.Errorf("%s is not a plain file", path)
+	}
 	if st.Size() > 40<<20 {
 		return "", fmt.Errorf("%s is too big to send (%d MB)", path, st.Size()>>20)
 	}

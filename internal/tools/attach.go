@@ -100,6 +100,9 @@ func readCapped(path string, max int64, what string) ([]byte, error) {
 	if err != nil {
 		return nil, fmt.Errorf("can't read %s: %v", path, err)
 	}
+	if !st.Mode().IsRegular() {
+		return nil, fmt.Errorf("%s is not a plain file", path)
+	}
 	if st.Size() > max {
 		return nil, fmt.Errorf("%s is %d MB; a %s inside a message can be %d MB at most. Cut it shorter with ffmpeg, or name the file in your message and let the model work on it with bash", filepath.Base(path), st.Size()>>20, what, max>>20)
 	}

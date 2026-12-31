@@ -25,6 +25,11 @@ func PathArg(args json.RawMessage) string {
 	return a.Path
 }
 
+// notPlain refuses pipes and devices: reading one can wait for ever or never end.
+func notPlain(path string) Result {
+	return Errorf("%s is not a plain file. Use bash for it", path)
+}
+
 // ReadFile shows a text file with line numbers.
 func ReadFile(env *Env) *Tool {
 	type in struct {
@@ -56,6 +61,9 @@ func ReadFile(env *Env) *Tool {
 			}
 			if st.IsDir() {
 				return Errorf("%s is a folder. List it with bash: ls -la %s", a.Path, a.Path)
+			}
+			if !st.Mode().IsRegular() {
+				return notPlain(a.Path)
 			}
 			if st.Size() > 20<<20 {
 				return Errorf("%s is %d MB. Look at a slice with bash (head, sed -n, grep)", a.Path, st.Size()>>20)
@@ -178,6 +186,9 @@ func EditFile(env *Env) *Tool {
 			path := env.Abs(a.Path)
 			if err := env.Allowed(path, true); err != nil {
 				return Errorf("%v", err)
+			}
+			if st, err := os.Stat(path); err == nil && !st.Mode().IsRegular() {
+				return notPlain(a.Path)
 			}
 			raw, err := os.ReadFile(path)
 			if err != nil {
