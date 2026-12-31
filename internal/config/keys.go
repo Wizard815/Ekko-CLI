@@ -95,10 +95,7 @@ func (c *Config) KeyFor(what, typed string) (string, error) {
 		return "", err
 	}
 	path := filepath.Join(c.Home, keysFile)
-	if err := os.WriteFile(path, []byte(b.String()), 0o600); err != nil {
-		return "", err
-	}
-	return name, os.Chmod(path, 0o600)
+	return name, writeWhole(path, []byte(b.String()))
 }
 
 // DelKey takes one top-level setting out of the config file.
@@ -122,7 +119,7 @@ func (c *Config) DelKey(key string) error {
 	if err != nil {
 		return err
 	}
-	return os.WriteFile(c.Path, append(out, '\n'), 0o600)
+	return writeWhole(c.Path, append(out, '\n'))
 }
 
 // SaveProviders writes the model servers and which one is in use. The server

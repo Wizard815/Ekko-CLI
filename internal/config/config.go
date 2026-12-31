@@ -651,7 +651,30 @@ func (c *Config) SetKey(key string, value any) error {
 	if err := os.MkdirAll(c.Home, 0o700); err != nil {
 		return err
 	}
-	return os.WriteFile(c.Path, append(raw, '\n'), 0o600)
+	return writeWhole(c.Path, append(raw, '\n'))
+}
+
+// writeWhole replaces a file in one step, so another ekko-cli never reads half
+// of it and a full disk or a crash leaves the old one. A link stays a link.
+func writeWhole(path string, data []byte) error {
+	if real, err := filepath.EvalSymlinks(path); err == nil {
+		path = real
+	}
+	f, err := os.CreateTemp(filepath.Dir(path), filepath.Base(path)+".tmp-*") // made with mode 0600
+	if err != nil {
+		return err
+	}
+	_, err = f.Write(data)
+	if cerr := f.Close(); err == nil {
+		err = cerr
+	}
+	if err == nil {
+		err = os.Rename(f.Name(), path)
+	}
+	if err != nil {
+		os.Remove(f.Name())
+	}
+	return err
 }
 
 // SetPromptOn turns an add-on prompt on or off (prompts_off) and saves it.

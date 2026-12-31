@@ -1,6 +1,7 @@
 package config
 
 import (
+	"encoding/json"
 	"os"
 	"path/filepath"
 	"slices"
@@ -303,5 +304,43 @@ func TestConfig_KeysFromAnotherChatAreKept(t *testing.T) {
 	raw, _ := os.ReadFile(filepath.Join(home, "keys.env"))
 	if !strings.Contains(string(raw), "STUDIO_CLI_KEY_OTHER=theirs") || !strings.Contains(string(raw), "STUDIO_CLI_KEY_MINE=secret-key") {
 		t.Fatalf("keys.env lost a key:\n%s", raw)
+	}
+}
+
+// A chat that starts while another saves must never read half a file.
+func TestConfig_WritesAreWhole(t *testing.T) {
+	home := clean(t)
+	path := filepath.Join(home, "config.json")
+	real := filepath.Join(t.TempDir(), "dotfiles.json") // kept in a dotfiles repo, linked here
+	os.WriteFile(real, []byte(`{"theme":"forest"}`), 0o600)
+	if err := os.Symlink(real, path); err != nil {
+		t.Skip(err)
+	}
+	c, err := Load()
+	if err != nil {
+		t.Fatal(err)
+	}
+	done := make(chan struct{})
+	go func() {
+		defer close(done)
+		for i := 0; i < 300; i++ {
+			c.SetKey("search_url", strings.Repeat("x", 20000))
+		}
+	}()
+	for busy := true; busy; {
+		select {
+		case <-done:
+			busy = false
+		default:
+		}
+		if raw, err := os.ReadFile(path); err != nil || !json.Valid(raw) {
+			t.Fatalf("read half a file: %d bytes, %v", len(raw), err)
+		}
+	}
+	if st, err := os.Lstat(path); err != nil || st.Mode()&os.ModeSymlink == 0 {
+		t.Fatal("the link to the real file was replaced")
+	}
+	if left, _ := filepath.Glob(filepath.Join(filepath.Dir(real), "*")); len(left) != 1 {
+		t.Fatalf("files left behind: %v", left)
 	}
 }
