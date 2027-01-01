@@ -187,11 +187,14 @@ func (e *Env) Allowed(path string, write bool) error {
 		}
 		probe = filepath.Dir(probe)
 	}
-	if real, err := filepath.EvalSymlinks(probe); err == nil {
-		root, _ := filepath.EvalSymlinks(e.Box.Dir)
-		if r, err := filepath.Rel(root, real); err != nil || r == ".." || strings.HasPrefix(r, ".."+string(filepath.Separator)) {
-			return fmt.Errorf("%s is a link that leads outside the clean room's shared folder", path)
-		}
+	real, err := filepath.EvalSymlinks(probe)
+	if err != nil {
+		// A link to something that isn't there (yet): a write would make it, wherever it is.
+		return fmt.Errorf("%s goes through a link that can't be followed (%v)", path, err)
+	}
+	root, _ := filepath.EvalSymlinks(e.Box.Dir)
+	if r, err := filepath.Rel(root, real); err != nil || r == ".." || strings.HasPrefix(r, ".."+string(filepath.Separator)) {
+		return fmt.Errorf("%s is a link that leads outside the clean room's shared folder", path)
 	}
 	if write && e.Box.ReadOnly {
 		return fmt.Errorf("the clean room shares the working folder read-only, so files in it can't be changed")

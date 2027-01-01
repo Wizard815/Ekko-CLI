@@ -2,7 +2,10 @@
 
 package tools
 
-import "os/exec"
+import (
+	"os"
+	"os/exec"
+)
 
 func ownGroup(cmd *exec.Cmd) {}
 
@@ -12,3 +15,5 @@ func killGroup(cmd *exec.Cmd) error {
 	}
 	return cmd.Process.Kill()
 }
+
+func soleOwn(os.FileInfo) bool { return true }

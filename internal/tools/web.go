@@ -11,7 +11,7 @@ import (
 )
 
 var (
-	reDrop  = regexp.MustCompile(`(?is)<(script|style|noscript|svg|head|nav|footer)[^>]*>.*?</(script|style|noscript|svg|head|nav|footer)>`)
+	reDrop  = regexp.MustCompile(`(?is)<(script|style|noscript|svg|head|nav|footer)\b[^>]*>.*?</(script|style|noscript|svg|head|nav|footer)>`)
 	reNote  = regexp.MustCompile(`(?s)<!--.*?(-->|$)`)
 	reBreak = regexp.MustCompile(`(?i)</?(p|div|br|li|tr|h[1-6]|section|article|pre|table|ul|ol)[^>]*>`)
 	reLink  = regexp.MustCompile(`(?is)<a\s[^>]*href="([^"#][^"]*)"[^>]*>(.*?)</a>`)

@@ -17,7 +17,8 @@ import (
 
 const (
 	bashKeep    = 4 << 20 // bytes of output kept per command
-	bashToModel = 30000   // characters the model sees
+	bashTail    = 256 << 10
+	bashToModel = 30000 // characters the model sees
 )
 
 // toolWords are tool names small models type as shell commands.
@@ -27,34 +28,48 @@ var toolWords = map[string]string{
 	"patch_file": "edit_file", "str_replace": "edit_file", "search_files": "bash (grep -rn)",
 }
 
+// capped keeps the first limit bytes and the last bashTail: the end of a long
+// output is where the error is.
 type capped struct {
 	mu    sync.Mutex
 	buf   bytes.Buffer
-	lost  int
+	tail  []byte
+	total int
 	limit int
 }
 
 func (c *capped) Write(p []byte) (int, error) {
 	c.mu.Lock()
 	defer c.mu.Unlock()
-	room := c.limit - c.buf.Len()
-	if room <= 0 {
-		c.lost += len(p)
-		return len(p), nil
+	c.total += len(p)
+	rest := p
+	if room := c.limit - c.buf.Len(); room > 0 {
+		n := min(room, len(p))
+		c.buf.Write(p[:n])
+		rest = p[n:]
 	}
-	if len(p) > room {
-		c.lost += len(p) - room
-		c.buf.Write(p[:room])
-		return len(p), nil
+	c.tail = append(c.tail, rest...)
+	if len(c.tail) > 2*bashTail {
+		c.tail = append([]byte(nil), c.tail[len(c.tail)-bashTail:]...)
 	}
-	c.buf.Write(p)
 	return len(p), nil
 }
 
-func (c *capped) String() string {
+// from is the output after its first off bytes, how much of it was not kept
+// (a note stands in for it), and how long the whole output is so far.
+func (c *capped) from(off int) (text string, lost, total int) {
 	c.mu.Lock()
 	defer c.mu.Unlock()
-	return c.buf.String()
+	head, tailAt := c.buf.Bytes(), c.total-len(c.tail)
+	if off < len(head) {
+		text = string(head[off:])
+	}
+	if off = max(off, len(head)); off < tailAt {
+		lost = tailAt - off
+		text += fmt.Sprintf("\n[… %d bytes not kept …]\n", lost)
+		off = tailAt
+	}
+	return text + string(c.tail[min(off-tailAt, len(c.tail)):]), lost, c.total
 }
 
 type job struct {
@@ -145,7 +160,7 @@ func (e *Env) forModel(out string, lost int) string {
 	text := Clip(out, limit)
 	note := "\n[output was long"
 	if lost > 0 {
-		note += fmt.Sprintf("; the last %d bytes were not kept", lost)
+		note += fmt.Sprintf("; %d bytes in the middle were not kept", lost)
 	}
 	if path != "" {
 		note += "; all of it is in " + path + " — read a slice with grep, sed -n or tail"
@@ -267,7 +282,8 @@ func (e *Env) run(ctx context.Context, command string, timeout time.Duration, ke
 	runErr := cmd.Run()
 	took := time.Since(start).Round(100 * time.Millisecond)
 
-	body, dir := splitCwd(out.String())
+	all, lost, _ := out.from(0)
+	body, dir := splitCwd(all)
 	if dir != "" {
 		if e.Box != nil {
 			e.SetCwd(dir)
@@ -275,7 +291,7 @@ func (e *Env) run(ctx context.Context, command string, timeout time.Duration, ke
 			e.SetCwd(dir)
 		}
 	}
-	text := e.forModel(body, out.lost)
+	text := e.forModel(body, lost)
 	exit := 0
 	var ee *exec.ExitError
 	if errors.As(runErr, &ee) {
@@ -357,7 +373,8 @@ func (e *Env) startJob(command string, keys map[string]string) Result {
 	select {
 	case <-j.done:
 		e.tell(j)
-		return Result{Text: fmt.Sprintf("%s ended at once.\n%s\n[exit %d]", j.id, e.forModel(out.String(), 0), j.exit), IsError: j.exit != 0}
+		text := e.forModel(e.fresh(j))
+		return Result{Text: fmt.Sprintf("%s ended at once.\n%s\n[exit %d]", j.id, text, j.exit), IsError: j.exit != 0}
 	case <-time.After(400 * time.Millisecond):
 	}
 	return Result{Text: fmt.Sprintf("Started %s (pid %d). You are told when it ends, so carry on with other work or end your turn; don't sleep or poll for it. Look at it with bash_job {\"id\":\"%s\"}; stop it with action \"kill\".", j.id, cmd.Process.Pid, j.id)}
@@ -365,9 +382,14 @@ func (e *Env) startJob(command string, keys map[string]string) Result {
 
 // KillJobs stops every background job (when the chat ends).
 func (e *Env) KillJobs() {
+	// stop takes the lock itself, so work on a copy.
 	e.mu.Lock()
-	defer e.mu.Unlock()
+	jobs := make([]*job, 0, len(e.jobs))
 	for _, j := range e.jobs {
+		jobs = append(jobs, j)
+	}
+	e.mu.Unlock()
+	for _, j := range jobs {
 		select {
 		case <-j.done:
 		default:
@@ -442,9 +464,7 @@ func BashJob(env *Env) *Tool {
 				case <-ctx.Done():
 				}
 			}
-			all := j.out.String()
-			fresh := all[min(j.read, len(all)):]
-			j.read = len(all)
+			fresh, lost := env.fresh(j)
 			if strings.TrimSpace(fresh) == "" {
 				fresh = "(no new output)"
 			}
@@ -453,9 +473,18 @@ func BashJob(env *Env) *Tool {
 				env.tell(j) // the model sees the end here: no wake-up for it
 			default:
 			}
-			return Result{Text: fmt.Sprintf("%s\n[%s · %s]", env.forModel(fresh, 0), a.ID, jobState(j))}
+			return Result{Text: fmt.Sprintf("%s\n[%s · %s]", env.forModel(fresh, lost), a.ID, jobState(j))}
 		},
 	}
+}
+
+// fresh is a job's output that was not shown yet, and how much of it was not kept.
+func (e *Env) fresh(j *job) (string, int) {
+	e.mu.Lock()
+	defer e.mu.Unlock()
+	text, lost, total := j.out.from(j.read)
+	j.read = total
+	return text, lost
 }
 
 func (e *Env) tell(j *job) {
@@ -481,16 +510,14 @@ func (e *Env) JobNews(id string) string {
 	default:
 		return ""
 	}
-	all := j.out.String()
-	fresh := all[min(j.read, len(all)):]
-	j.read = len(all)
+	fresh, lost := e.fresh(j)
 	if lines := strings.Split(strings.TrimRight(fresh, "\n"), "\n"); len(lines) > 15 {
 		fresh = fmt.Sprintf("… %d earlier lines (bash_job shows nothing more; the command wrote them before)\n", len(lines)-15) + strings.Join(lines[len(lines)-15:], "\n")
 	}
 	if strings.TrimSpace(fresh) == "" {
 		fresh = "(no new output)"
 	}
-	return fmt.Sprintf("[Background %s ended on its own: exit %d after %s. Command: %s\nIts last output:\n%s]", id, j.exit, time.Since(j.started).Round(time.Second), Clip(j.command, 200), e.forModel(fresh, 0))
+	return fmt.Sprintf("[Background %s ended on its own: exit %d after %s. Command: %s\nIts last output:\n%s]", id, j.exit, time.Since(j.started).Round(time.Second), Clip(j.command, 200), e.forModel(fresh, lost))
 }
 
 func jobState(j *job) string {

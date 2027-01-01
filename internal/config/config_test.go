@@ -1,8 +1,10 @@
 package config
 
 import (
+	"encoding/json"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 )
@@ -247,5 +249,98 @@ func TestConfig_NewHomeWins(t *testing.T) {
 	}
 	if fi, err := os.Lstat(filepath.Join(home, ".studio-cli")); err != nil || !fi.IsDir() {
 		t.Fatal("the old folder was touched")
+	}
+}
+
+// What a run got from flags or the environment (--full, STUDIO_CLI_GUARD_URL)
+// must not become the setting of every later chat, and a setting this version
+// doesn't know must survive.
+func TestConfig_SaveWritesNoFlagsAndDropsNothing(t *testing.T) {
+	home := clean(t)
+	path := filepath.Join(home, "config.json")
+	os.WriteFile(path, []byte(`{"mode":"ask","model":"mine","from_the_future":{"a":1}}`), 0o600)
+	t.Setenv("STUDIO_CLI_GUARD_URL", "http://guard:8188")
+	for name, save := range map[string]func(c *Config) error{
+		"Save":     func(c *Config) error { return c.Save() },
+		"TrustMCP": func(c *Config) error { return c.TrustMCP("/work/.mcp.json") },
+	} {
+		c, err := Load()
+		if err != nil {
+			t.Fatal(err)
+		}
+		c.Mode = "full" // --full
+		c.MaxTurns = 3  // --max-turns
+		c.Providers["argos"] = Provider{BaseURL: "http://argos/v1"}
+		if err := save(c); err != nil {
+			t.Fatal(err)
+		}
+		raw, _ := os.ReadFile(path)
+		for _, bad := range []string{"full", "guard", "max_turns"} {
+			if strings.Contains(string(raw), bad) {
+				t.Errorf("%s wrote %q into the settings:\n%s", name, bad, raw)
+			}
+		}
+		if !strings.Contains(string(raw), "from_the_future") {
+			t.Errorf("%s dropped a setting it doesn't know:\n%s", name, raw)
+		}
+	}
+	c, _ := Load()
+	if !slices.Contains(c.TrustedMCP, "/work/.mcp.json") || c.Providers["argos"].BaseURL == "" {
+		t.Fatalf("not saved: %+v %+v", c.TrustedMCP, c.Providers)
+	}
+}
+
+// Two chats are open; each saves a key in its own /settings.
+func TestConfig_KeysFromAnotherChatAreKept(t *testing.T) {
+	home := clean(t)
+	c, err := Load() // this chat read keys.env when it was empty
+	if err != nil {
+		t.Fatal(err)
+	}
+	os.WriteFile(filepath.Join(home, "keys.env"), []byte("STUDIO_CLI_KEY_OTHER=theirs\n"), 0o600)
+	if _, err := c.KeyFor("mine", "secret-key"); err != nil {
+		t.Fatal(err)
+	}
+	raw, _ := os.ReadFile(filepath.Join(home, "keys.env"))
+	if !strings.Contains(string(raw), "STUDIO_CLI_KEY_OTHER=theirs") || !strings.Contains(string(raw), "STUDIO_CLI_KEY_MINE=secret-key") {
+		t.Fatalf("keys.env lost a key:\n%s", raw)
+	}
+}
+
+// A chat that starts while another saves must never read half a file.
+func TestConfig_WritesAreWhole(t *testing.T) {
+	home := clean(t)
+	path := filepath.Join(home, "config.json")
+	real := filepath.Join(t.TempDir(), "dotfiles.json") // kept in a dotfiles repo, linked here
+	os.WriteFile(real, []byte(`{"theme":"forest"}`), 0o600)
+	if err := os.Symlink(real, path); err != nil {
+		t.Skip(err)
+	}
+	c, err := Load()
+	if err != nil {
+		t.Fatal(err)
+	}
+	done := make(chan struct{})
+	go func() {
+		defer close(done)
+		for i := 0; i < 300; i++ {
+			c.SetKey("search_url", strings.Repeat("x", 20000))
+		}
+	}()
+	for busy := true; busy; {
+		select {
+		case <-done:
+			busy = false
+		default:
+		}
+		if raw, err := os.ReadFile(path); err != nil || !json.Valid(raw) {
+			t.Fatalf("read half a file: %d bytes, %v", len(raw), err)
+		}
+	}
+	if st, err := os.Lstat(path); err != nil || st.Mode()&os.ModeSymlink == 0 {
+		t.Fatal("the link to the real file was replaced")
+	}
+	if left, _ := filepath.Glob(filepath.Join(filepath.Dir(real), "*")); len(left) != 1 {
+		t.Fatalf("files left behind: %v", left)
 	}
 }

@@ -25,6 +25,11 @@ func PathArg(args json.RawMessage) string {
 	return a.Path
 }
 
+// notPlain refuses pipes and devices: reading one can wait for ever or never end.
+func notPlain(path string) Result {
+	return Errorf("%s is not a plain file. Use bash for it", path)
+}
+
 // ReadFile shows a text file with line numbers.
 func ReadFile(env *Env) *Tool {
 	type in struct {
@@ -57,6 +62,9 @@ func ReadFile(env *Env) *Tool {
 			if st.IsDir() {
 				return Errorf("%s is a folder. List it with bash: ls -la %s", a.Path, a.Path)
 			}
+			if !st.Mode().IsRegular() {
+				return notPlain(a.Path)
+			}
 			if st.Size() > 20<<20 {
 				return Errorf("%s is %d MB. Look at a slice with bash (head, sed -n, grep)", a.Path, st.Size()>>20)
 			}
@@ -85,7 +93,7 @@ func ReadFile(env *Env) *Tool {
 			for i := start - 1; i < end; i++ {
 				line := lines[i]
 				if len(line) > 2000 {
-					line = line[:2000] + "…"
+					line = cutRune(line, 2000) + "…"
 				}
 				fmt.Fprintf(&b, "%5d\t%s\n", i+1, line)
 				if b.Len() > readMax {
@@ -102,6 +110,45 @@ func ReadFile(env *Env) *Tool {
 			return Result{Text: b.String()}
 		},
 	}
+}
+
+// replaceFile writes a file whole or not at all: beside the old one, then
+// moved over it. Where a move would change more than the text (another owner,
+// hard links, a folder that takes no new files) it writes in place.
+func replaceFile(path string, data []byte, mode os.FileMode) error {
+	real, err := filepath.EvalSymlinks(path)
+	if err != nil {
+		return os.WriteFile(path, data, mode) // new, or a link to a new file
+	}
+	st, err := os.Stat(real)
+	if err != nil || !st.Mode().IsRegular() || !soleOwn(st) {
+		return os.WriteFile(path, data, mode)
+	}
+	// A read-only file stays read-only, though its folder would allow the move.
+	f, err := os.OpenFile(real, os.O_WRONLY, 0)
+	if err != nil {
+		return err
+	}
+	f.Close()
+	tmp, err := os.CreateTemp(filepath.Dir(real), ".ekko-cli-*")
+	if err != nil {
+		return os.WriteFile(path, data, mode)
+	}
+	defer os.Remove(tmp.Name())
+	_, err = tmp.Write(data)
+	if cerr := tmp.Close(); err == nil {
+		err = cerr
+	}
+	if err == nil {
+		err = os.Chmod(tmp.Name(), st.Mode())
+	}
+	if err != nil {
+		return err
+	}
+	if os.Rename(tmp.Name(), real) != nil {
+		return os.WriteFile(path, data, mode) // a file mounted by itself can't be moved over
+	}
+	return nil
 }
 
 // WriteFile makes or replaces a file.
@@ -138,9 +185,12 @@ func WriteFile(env *Env) *Tool {
 			_, statErr := os.Stat(path)
 			mode := os.FileMode(0o644)
 			if st, err := os.Stat(path); err == nil {
+				if !st.Mode().IsRegular() {
+					return notPlain(a.Path)
+				}
 				mode = st.Mode().Perm()
 			}
-			if err := os.WriteFile(path, []byte(a.Content), mode); err != nil {
+			if err := replaceFile(path, []byte(a.Content), mode); err != nil {
 				return Errorf("can't write %s: %v", a.Path, err)
 			}
 			verb := "Replaced"
@@ -179,6 +229,9 @@ func EditFile(env *Env) *Tool {
 			if err := env.Allowed(path, true); err != nil {
 				return Errorf("%v", err)
 			}
+			if st, err := os.Stat(path); err == nil && !st.Mode().IsRegular() {
+				return notPlain(a.Path)
+			}
 			raw, err := os.ReadFile(path)
 			if err != nil {
 				return Errorf("can't read %s: %v. To make a new file use write_file", a.Path, err)
@@ -190,6 +243,13 @@ func EditFile(env *Env) *Tool {
 				return Errorf("old_string and new_string are the same")
 			}
 			text := string(raw)
+			if crlf := strings.Count(text, "\r\n"); crlf > 0 && crlf == strings.Count(text, "\n") {
+				// Models write \n. In a file that is all \r\n, that would not match, or leave it mixed.
+				win := func(s string) string {
+					return strings.ReplaceAll(strings.ReplaceAll(s, "\r\n", "\n"), "\n", "\r\n")
+				}
+				a.OldString, a.NewString = win(a.OldString), win(a.NewString)
+			}
 			n := strings.Count(text, a.OldString)
 			if n == 0 {
 				hint := ""
@@ -209,7 +269,7 @@ func EditFile(env *Env) *Tool {
 				text = strings.Replace(text, a.OldString, a.NewString, 1)
 			}
 			st, _ := os.Stat(path)
-			if err := os.WriteFile(path, []byte(text), st.Mode().Perm()); err != nil {
+			if err := replaceFile(path, []byte(text), st.Mode().Perm()); err != nil {
 				return Errorf("can't write %s: %v", a.Path, err)
 			}
 			return Result{Text: fmt.Sprintf("Edited %s (%d change(s)).", path, n)}
