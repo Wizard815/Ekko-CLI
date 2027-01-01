@@ -10,6 +10,7 @@ import (
 	"path/filepath"
 	"strings"
 	"sync"
+	"unicode/utf8"
 
 	"github.com/Wizard815/Ekko-CLI/internal/llm"
 	"github.com/Wizard815/Ekko-CLI/internal/vault"
@@ -153,13 +154,29 @@ func decode(args json.RawMessage, into any) error {
 	return nil
 }
 
+// cutRune is the first max bytes of s, or a few less so no character is split.
+func cutRune(s string, max int) string {
+	if len(s) <= max {
+		return s
+	}
+	for max > 0 && !utf8.RuneStart(s[max]) {
+		max--
+	}
+	return s[:max]
+}
+
 // Clip cuts long text in the middle and says how much was cut.
 func Clip(s string, max int) string {
 	if len(s) <= max {
 		return s
 	}
 	half := max / 2
-	head, tail := s[:half], s[len(s)-half:]
+	head := cutRune(s, half)
+	at := len(s) - half
+	for at < len(s) && !utf8.RuneStart(s[at]) {
+		at++
+	}
+	tail := s[at:]
 	if i := strings.LastIndexByte(head, '\n'); i > half/2 {
 		head = head[:i]
 	}

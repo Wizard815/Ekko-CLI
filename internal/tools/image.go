@@ -21,6 +21,9 @@ import (
 // MaxImageSide is the longest side a picture is sent at.
 const MaxImageSide = 1568
 
+// maxPixels caps what is unpacked: a small file can claim a picture that fills all memory.
+const maxPixels = 200_000_000
+
 func isImage(path string) bool {
 	switch strings.ToLower(filepath.Ext(path)) {
 	case ".png", ".jpg", ".jpeg", ".gif", ".webp", ".bmp":
@@ -38,6 +41,9 @@ func LoadImage(path string) (string, error) {
 	if err != nil {
 		return "", fmt.Errorf("can't read %s: %v", path, err)
 	}
+	if !st.Mode().IsRegular() {
+		return "", fmt.Errorf("%s is not a plain file", path)
+	}
 	if st.Size() > 40<<20 {
 		return "", fmt.Errorf("%s is too big to send (%d MB)", path, st.Size()>>20)
 	}
@@ -53,6 +59,9 @@ func EncodeImage(raw []byte) (string, error) {
 	mime := http.DetectContentType(raw)
 	if !strings.HasPrefix(mime, "image/") {
 		return "", fmt.Errorf("that file is not a picture (%s)", mime)
+	}
+	if c, _, err := image.DecodeConfig(bytes.NewReader(raw)); err == nil && c.Width*c.Height > maxPixels {
+		return "", fmt.Errorf("this picture is %dx%d, too big to open here; make it smaller first", c.Width, c.Height)
 	}
 	img, format, err := image.Decode(bytes.NewReader(raw))
 	if err != nil {

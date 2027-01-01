@@ -3,6 +3,7 @@
 package tools
 
 import (
+	"os"
 	"os/exec"
 	"syscall"
 )
@@ -17,4 +18,10 @@ func killGroup(cmd *exec.Cmd) error {
 		return nil
 	}
 	return syscall.Kill(-cmd.Process.Pid, syscall.SIGKILL)
+}
+
+// soleOwn says a file is this user's and has one name, so a new file can take its place.
+func soleOwn(st os.FileInfo) bool {
+	sys, ok := st.Sys().(*syscall.Stat_t)
+	return ok && sys.Nlink == 1 && int(sys.Uid) == os.Geteuid() && int(sys.Gid) == os.Getegid()
 }

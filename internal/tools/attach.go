@@ -100,6 +100,9 @@ func readCapped(path string, max int64, what string) ([]byte, error) {
 	if err != nil {
 		return nil, fmt.Errorf("can't read %s: %v", path, err)
 	}
+	if !st.Mode().IsRegular() {
+		return nil, fmt.Errorf("%s is not a plain file", path)
+	}
 	if st.Size() > max {
 		return nil, fmt.Errorf("%s is %d MB; a %s inside a message can be %d MB at most. Cut it shorter with ffmpeg, or name the file in your message and let the model work on it with bash", filepath.Base(path), st.Size()>>20, what, max>>20)
 	}
@@ -161,7 +164,11 @@ func MarkdownCopy(ctx context.Context, path, dir string) (string, error) {
 	defer cancel()
 	// "--" keeps a file name that starts with a dash from being read as an option.
 	args := append(append([]string{}, cmd[1:]...), "-o", out, "--", path)
-	if msg, err := exec.CommandContext(cctx, cmd[0], args...).CombinedOutput(); err != nil {
+	conv := exec.CommandContext(cctx, cmd[0], args...)
+	ownGroup(conv) // uvx runs markitdown as a child
+	conv.Cancel = func() error { return killGroup(conv) }
+	conv.WaitDelay = 2 * time.Second
+	if msg, err := conv.CombinedOutput(); err != nil {
 		os.Remove(out)
 		last := strings.TrimSpace(string(msg))
 		if i := strings.LastIndexByte(last, '\n'); i >= 0 {
